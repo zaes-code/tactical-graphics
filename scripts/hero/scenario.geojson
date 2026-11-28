@@ -1,0 +1,835 @@
+{
+ "type": "FeatureCollection",
+ "tacticalGraphicsVersion": 3,
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.870148679053728,
+       50
+      ],
+      [
+       5.8538720039154715,
+       50.03662088158722
+      ],
+      [
+       5.804616025862135,
+       50.061289374219385
+      ],
+      [
+       5.7467972557279365,
+       50.074422245075944
+      ],
+      [
+       5.683146999357763,
+       50.07938999782565
+      ],
+      [
+       5.619060432908717,
+       50.0670461730406
+      ],
+      [
+       5.581098633555443,
+       50.03583183551571
+      ],
+      [
+       5.576668618291344,
+       50
+      ],
+      [
+       5.589455605818452,
+       49.966387902233656
+      ],
+      [
+       5.6216342009279066,
+       49.9347339184242
+      ],
+      [
+       5.681491798509535,
+       49.91661017296018
+      ],
+      [
+       5.748452456576165,
+       49.92157792570989
+      ],
+      [
+       5.802042257842945,
+       49.94049071724542
+      ],
+      [
+       5.845515031652462,
+       49.965598856162146
+      ],
+      [
+       5.870148679053728,
+       50
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "Encirclement",
+     "hostility": "Hostile/Faker",
+     "designation": "XLVII PZ KORPS"
+    },
+    "role": "base",
+    "graphicName": "Encirclement",
+    "symbolId": "hero-Encirclement-0"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.793563313216995,
+      50.00269784172662
+     ],
+     [
+      5.787550231862497,
+      50.0195682563102
+     ],
+     [
+      5.7665108836812236,
+      50.03145032514868
+     ],
+     [
+      5.741620468564769,
+      50.03790679780386
+     ],
+     [
+      5.716,
+      50.04227669740504
+     ],
+     [
+      5.686920322581638,
+      50.042660619236926
+     ],
+     [
+      5.660597056242944,
+      50.03423504927107
+     ],
+     [
+      5.647908976991098,
+      50.01875262949849
+     ],
+     [
+      5.648220806934671,
+      50.00269784172662
+     ],
+     [
+      5.653271265104364,
+      49.987907396797986
+     ],
+     [
+      5.663738211894343,
+      49.97294868497857
+     ],
+     [
+      5.686000299392105,
+      49.961470721373075
+     ],
+     [
+      5.716,
+      49.9595428844554
+     ],
+     [
+      5.742540491754302,
+      49.96622454280613
+     ],
+     [
+      5.763369728029823,
+      49.975733409100954
+     ],
+     [
+      5.782187943749229,
+      49.98709176998627
+     ],
+     [
+      5.793563313216995,
+      50.00269784172662
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "ForwardLineOfOwnTroops",
+     "hostility": "Friend"
+    },
+    "role": "base",
+    "graphicName": "ForwardLineOfOwnTroops",
+    "symbolId": "hero-ForwardLineOfOwnTroops-1"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.693639614418104,
+       50.052158273381295
+      ],
+      [
+       5.735565337384159,
+       50.055755395683455
+      ],
+      [
+       5.7411554337796336,
+       50.039568345323744
+      ],
+      [
+       5.6992297108135785,
+       50.03597122302158
+      ],
+      [
+       5.693639614418104,
+       50.052158273381295
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "BattlePosition",
+     "hostility": "Friend",
+     "designation": "506"
+    },
+    "role": "base",
+    "graphicName": "BattlePosition",
+    "symbolId": "hero-BattlePosition-2"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.623763409474679,
+       50.02158273381295
+      ],
+      [
+       5.654508939649786,
+       50.02877697841727
+      ],
+      [
+       5.662894084242997,
+       50.010791366906474
+      ],
+      [
+       5.63214855406789,
+       50.00539568345324
+      ],
+      [
+       5.623763409474679,
+       50.02158273381295
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "BattlePosition",
+     "hostility": "Friend",
+     "designation": "502"
+    },
+    "role": "base",
+    "graphicName": "BattlePosition",
+    "symbolId": "hero-BattlePosition-3"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.763515819361529,
+       50.00539568345324
+      ],
+      [
+       5.794261349536636,
+       50.0089928057554
+      ],
+      [
+       5.797056397734373,
+       49.9910071942446
+      ],
+      [
+       5.766310867559266,
+       49.98741007194245
+      ],
+      [
+       5.763515819361529,
+       50.00539568345324
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "BattlePosition",
+     "hostility": "Friend",
+     "designation": "501"
+    },
+    "role": "base",
+    "graphicName": "BattlePosition",
+    "symbolId": "hero-BattlePosition-4"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.732770289186422,
+       49.96762589928058
+      ],
+      [
+       5.766310867559266,
+       49.973021582733814
+      ],
+      [
+       5.7719009639547405,
+       49.9568345323741
+      ],
+      [
+       5.738360385581896,
+       49.951438848920866
+      ],
+      [
+       5.732770289186422,
+       49.96762589928058
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "BattlePosition",
+     "hostility": "Friend",
+     "designation": "327"
+    },
+    "role": "base",
+    "graphicName": "BattlePosition",
+    "symbolId": "hero-BattlePosition-5"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.46444566220367,
+      50.05845323741007
+     ],
+     [
+      5.66009903604526,
+      50.10341726618705
+     ],
+     [
+      5.91165337384159,
+      50.09892086330935
+     ],
+     [
+      6.093331506694494,
+      50.11690647482014
+     ],
+     [
+      5.518346454651145,
+      50.03266348331566
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "MainAxisOfAdvance",
+     "hostility": "Hostile/Faker",
+     "designation": "2 PZ"
+    },
+    "role": "base",
+    "graphicName": "MainAxisOfAdvance",
+    "symbolId": "hero-MainAxisOfAdvance-6"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.46444566220367,
+      49.905575539568346
+     ],
+     [
+      5.63214855406789,
+      49.87410071942446
+     ],
+     [
+      5.88370289186422,
+      49.89658273381295
+     ],
+     [
+      6.093331506694494,
+      49.9910071942446
+     ],
+     [
+      5.493857247115155,
+      49.862615752404594
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "MainAxisOfAdvance",
+     "hostility": "Hostile/Faker",
+     "designation": "PZ LEHR"
+    },
+    "role": "base",
+    "graphicName": "MainAxisOfAdvance",
+    "symbolId": "hero-MainAxisOfAdvance-7"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.830596976107217,
+      50.0089928057554
+     ],
+     [
+      5.91165337384159,
+      50.02158273381295
+     ],
+     [
+      6.051405783728439,
+      50.04496402877698
+     ],
+     [
+      5.865969231717649,
+      49.988588104540476
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "SupportingAxisOfAdvance",
+     "hostility": "Hostile/Faker",
+     "designation": "26 VG"
+    },
+    "role": "base",
+    "graphicName": "SupportingAxisOfAdvance",
+    "symbolId": "hero-SupportingAxisOfAdvance-8"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.534321867147096,
+      49.7931654676259
+     ],
+     [
+      5.85575240988685,
+      49.7931654676259
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "LineOfDeparture",
+     "hostility": "Friend"
+    },
+    "role": "base",
+    "graphicName": "LineOfDeparture",
+    "symbolId": "hero-LineOfDeparture-9"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.534321867147096,
+      49.83363309352518
+     ],
+     [
+      5.85575240988685,
+      49.83363309352518
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "PhaseLine",
+     "hostility": "Friend",
+     "designation": "ASH"
+    },
+    "role": "base",
+    "graphicName": "PhaseLine",
+    "symbolId": "hero-PhaseLine-10"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.713204951802263,
+      49.94064748201439
+     ],
+     [
+      5.780286108547951,
+      49.856115107913666
+     ],
+     [
+      5.79985144593211,
+      49.77967625899281
+     ],
+     [
+      5.694848813630772,
+      49.900578121933734
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "MainAxisOfAdvance",
+     "hostility": "Friend",
+     "designation": "CCR 4 AD"
+    },
+    "role": "base",
+    "graphicName": "MainAxisOfAdvance",
+    "symbolId": "hero-MainAxisOfAdvance-11"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.637738650463365,
+      49.931654676258994
+     ],
+     [
+      5.601403023892783,
+      49.856115107913666
+     ],
+     [
+      5.618173313079205,
+      49.77967625899281
+     ],
+     [
+      5.598293460765749,
+      49.922626903794104
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "SupportingAxisOfAdvance",
+     "hostility": "Friend",
+     "designation": "CCB"
+    },
+    "role": "base",
+    "graphicName": "SupportingAxisOfAdvance",
+    "symbolId": "hero-SupportingAxisOfAdvance-12"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.721415587315564,
+       49.9568345323741
+      ],
+      [
+       5.717021292644758,
+       49.96168838952485
+      ],
+      [
+       5.707190531864372,
+       49.963917158733835
+      ],
+      [
+       5.696247478648779,
+       49.9647555771717
+      ],
+      [
+       5.6864167178683935,
+       49.96188631326977
+      ],
+      [
+       5.685079960744983,
+       49.9568345323741
+      ],
+      [
+       5.687625153247896,
+       49.952173880045294
+      ],
+      [
+       5.695962205752801,
+       49.94852235900964
+      ],
+      [
+       5.70747580476035,
+       49.949360777447495
+      ],
+      [
+       5.715812857265256,
+       49.95237180379022
+      ],
+      [
+       5.721415587315564,
+       49.9568345323741
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "ObjectiveArea",
+     "hostility": "Friend",
+     "designation": "ASSENOIS"
+    },
+    "role": "base",
+    "graphicName": "ObjectiveArea",
+    "symbolId": "hero-ObjectiveArea-13"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.716,
+     50.00269784172662
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "WeaponSensorRangeFanCircular",
+     "hostility": "Friend",
+     "radius": 11000,
+     "rangeFan": {
+      "bands": [
+       {
+        "range": 11000,
+        "label": "105 HOW"
+       }
+      ]
+     }
+    },
+    "role": "base",
+    "graphicName": "WeaponSensorRangeFanCircular",
+    "symbolId": "hero-WeaponSensorRangeFanCircular-14"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.752335626570581,
+     50.080935251798564
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "TargetAreaCircular",
+     "hostility": "Friend",
+     "radius": 900,
+     "designation": "AB1001"
+    },
+    "role": "base",
+    "graphicName": "TargetAreaCircular",
+    "symbolId": "hero-TargetAreaCircular-15"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.833392024304954,
+     49.97841726618705
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "TargetAreaCircular",
+     "hostility": "Friend",
+     "radius": 900,
+     "designation": "AB1002"
+    },
+    "role": "base",
+    "graphicName": "TargetAreaCircular",
+    "symbolId": "hero-TargetAreaCircular-16"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.808236590525321,
+      50.03776978417266
+     ],
+     [
+      5.819416783316269,
+      50.023381294964025
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "Abatis",
+     "hostility": "Friend"
+    },
+    "role": "base",
+    "graphicName": "Abatis",
+    "symbolId": "hero-Abatis-17"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.8138266869207955,
+      49.99820143884892
+     ],
+     [
+      5.816621735118532,
+      49.97122302158273
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "MinefieldStaticDepiction",
+     "hostility": "Friend"
+    },
+    "role": "base",
+    "graphicName": "MinefieldStaticDepiction",
+    "symbolId": "hero-MinefieldStaticDepiction-18"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      5.478420903192355,
+      49.92805755395683
+     ],
+     [
+      5.6573039878475235,
+      49.99460431654676
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "AirCorridor",
+     "hostility": "Friend",
+     "width": 3000,
+     "designation": "C-47"
+    },
+    "role": "base",
+    "graphicName": "AirCorridor",
+    "symbolId": "hero-AirCorridor-19"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       5.687298780712634,
+       50.00179856115108
+      ],
+      [
+       5.683873898546666,
+       50.00608090003698
+      ],
+      [
+       5.6757925450646605,
+       50.00829915352719
+      ],
+      [
+       5.666442519213319,
+       50.00876494154822
+      ],
+      [
+       5.658361165731315,
+       50.00619085767305
+      ],
+      [
+       5.656553250537527,
+       50.00179856115108
+      ],
+      [
+       5.659000242133936,
+       49.997623558277375
+      ],
+      [
+       5.666291653739485,
+       49.994614887105676
+      ],
+      [
+       5.675943410538496,
+       49.99508067512671
+      ],
+      [
+       5.683234822144044,
+       49.99773351591344
+      ],
+      [
+       5.687298780712634,
+       50.00179856115108
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "tacticalGraphic": {
+     "name": "DropZone",
+     "hostility": "Friend",
+     "designation": "NORTH"
+    },
+    "role": "base",
+    "graphicName": "DropZone",
+    "symbolId": "hero-DropZone-20"
+   }
+  }
+ ]
+}

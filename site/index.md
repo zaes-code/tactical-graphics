@@ -30,3 +30,15 @@ features:
     details: One small SVG per graphic from the thumbnails entry point, drawn by the same paint layer as the map.
     link: /guide/rendering#a-picture-for-a-menu
 ---
+
+<video class="hero-clip" autoplay muted loop playsinline poster="/images/hero-poster.jpg" aria-label="An illustrative Bastogne, December 1944 overlay drawn step by step: German axes of advance and the encirclement, the defensive line and battle positions, a howitzer range ring, target areas, an air corridor and drop zone, and the relief attack from the south, then a flight out to all 324 graphics drawn at once.">
+  <source src="/images/hero.mp4" type="video/mp4">
+</video>
+
+<style>
+.hero-clip { display: block; width: 100%; max-width: 1152px; margin: 0 auto; border-radius: 12px; }
+/* The clip right under the hero, the feature cards after it. */
+.VPHome { display: flex; flex-direction: column; }
+.VPHome .VPHomeContent { order: 1; margin-top: 0; padding-bottom: 32px; }
+.VPHome .VPHomeFeatures { order: 2; }
+</style>

@@ -26,6 +26,14 @@ the npm publish dates — when a version actually became installable.
 - **`milsymbol` is no longer listed as a peer dependency.** Nothing here imports it: a host that draws the
   center symbols with it still passes it in, with `useMilsymbolSecurityOperationSymbols(ms)`, as before.
 
+### Documentation
+
+- **The README and the docs site open with an animated overlay** in place of the sample-gallery
+  screenshot: an illustrative Bastogne, December 1944 scenario drawn step by step with axes of
+  advance, an encirclement, battle positions, a range ring, target areas, an air corridor and phase
+  lines, before the camera pulls out to the sample sweep, every graphic at once. The sweep screenshot
+  moved to the Graphics page. `npm run shoot-hero` rebuilds the clip.
+
 ## [4.10.0] — 2026-11-19
 
 A symbol code read back into its graphic, and a draw that starts with its properties set.

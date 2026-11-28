@@ -105,6 +105,7 @@
     "sweep:zoom": "node scripts/zoom-cycle-labels.mjs",
     "sweep:import-export": "node scripts/import-export-roundtrip.mjs",
     "shoot-gallery": "node scripts/shoot-gallery.mjs",
+    "shoot-hero": "node scripts/hero/shoot-hero.mjs",
     "gen:catalog": "node scripts/gen-catalog-svgs.js --profile catalog",
     "gen:thumbnails": "node scripts/gen-catalog-svgs.js --profile thumbnail",
     "postgen:thumbnails": "node scripts/build-lib.js",

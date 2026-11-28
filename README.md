@@ -6,7 +6,7 @@ It complements the single-point unit symbol libraries, [@zaes/military-symbols](
 
 **[Documentation](https://zaes.com/docs/tactical-graphics/)** · **[Live demo](https://zaes-code.github.io/tactical-graphics/)** · [Changelog](CHANGELOG.md)
 
-![The demo's sample sweep: every verified graphic drawn at once](docs/images/sample-gallery.png)
+![An illustrative Bastogne, December 1944 overlay drawn step by step: axes of advance, an encirclement, battle positions, a range ring, target areas, an air corridor and a phase line, then a flight out to every graphic drawn at once](docs/images/hero.webp)
 
 ## Install
 
