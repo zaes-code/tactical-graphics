@@ -1,0 +1,14 @@
+{
+  "config": {
+    "lineWidth": 3,
+    "labelSize": 22,
+    "hostilityColors": {"Friend": "#22D3FF", "Hostile/Faker": "#FF2E63"},
+    "obstacleColor": "#B6FF3B",
+    "defaultLineColor": "#F5F7FA",
+    "labelFillColor": "#FFFFFF",
+    "labelUsesHostilityColor": true,
+    "labelHaloColor": "rgba(6,10,20,0.95)"
+  },
+  "basemapFilter": "grayscale(1) invert(1) brightness(0.6) contrast(0.95) sepia(1) hue-rotate(185deg) saturate(2) blur(0.7px)",
+  "graphicsFilter": "drop-shadow(0 0 1.5px rgba(0,0,0,1)) drop-shadow(0 0 6px rgba(255,255,255,0.28))"
+}

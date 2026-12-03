@@ -1,0 +1,27 @@
+version: 2
+
+updates:
+  # Production dependencies only.
+  #
+  # Dev tooling never leaves the machine, so its alerts are left to the regular dependency
+  # refreshes. `npm audit --omit=dev` is the number that matters to a consumer: what ships is
+  # the `@turf/*` modules and `@types/geojson`, with `ol`, `maplibre-gl` and
+  # `@zaes/military-symbols` as optional peers.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-type: production
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+
+  # Keep the Pages workflow's actions current. These do run - in CI, with repo credentials -
+  # so they are worth watching even though they are not shipped code.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels:
+      - dependencies
