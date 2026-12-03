@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The paints that cut a gap or size a glyph against "its segment", drawn smooth.
  *

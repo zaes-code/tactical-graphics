@@ -109,10 +109,13 @@ describe('the read-out and the dialog field are separate questions', () => {
         TacticalGraphicName.CordonAndKnock,
         TacticalGraphicName.Deny,
         TacticalGraphicName.Locate,
-        TacticalGraphicName.PsyOpsZoneCircular,
     ])('%s shows a read-out but offers no radius field', name => {
         expect({name, readout: showsSizeReadout(name), field: hasRadiusReadout(name)})
             .toEqual({name, readout: true, field: false});
+    });
+
+    it('offers the PsyOps circle a radius field, as APP-06 242703 sizes it by one', () => {
+        expect(hasRadiusReadout(TacticalGraphicName.PsyOpsZoneCircular)).toBe(true);
     });
 
     /** The dialog's list is unchanged: every member still both reports and offers one. */

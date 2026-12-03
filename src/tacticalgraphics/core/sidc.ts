@@ -126,6 +126,25 @@ export const SIDC_TERRAIN: Readonly<Record<TacticalGraphicTerrain, string>> = Ob
     [TacticalGraphicTerrain.obstacles]: '05',
 });
 
+/**
+ * The editions whose control-measure sector modifiers are MIL-STD-2525E's own.
+ *
+ * 2525E Change 1 Table A-XXXVI gives sector 1 mobility 00-12 and mine types 13-50, and Table
+ * A-XXXVII gives sector 2 one value, `00` Unspecified. Terrain (01-05) and dismounted mobility
+ * (51) are APP-06(E) Tables 8-24 and 8-25 only, so a code that claims 2525E carries `00` for
+ * them rather than a value its own standard does not define.
+ */
+const MIL_STD_2525E: ReadonlySet<SidcStandard> = new Set<SidcStandard>(['MIL-STD-2525E', 'MIL-STD-2525E(1)']);
+
+/** Digits 17-18: mobility ahead of mine type, as far as the standard defines it. */
+function sector1Digits(props: SidcProperties, standard: SidcStandard): string {
+    if (props.mobility) {
+        const digits = SIDC_MOBILITY[props.mobility];
+        return MIL_STD_2525E.has(standard) && Number(digits) > 12 ? '00' : digits;
+    }
+    return props.mineType ? SIDC_MINE_TYPE[props.mineType] : '00';
+}
+
 /** The properties a graphic's code is built from. */
 export type SidcProperties = Pick<
     TacticalGraphicProperties,
@@ -157,14 +176,18 @@ export interface SidcOptions {
  *
  * A route's traffic direction is its entity subtype (`getEntityCode(name, {direction})`).
  * Headquarters, task force and dummy (digit 8) do not apply to a control measure and are `0`.
+ * Terrain and dismounted mobility are APP-06(E) values: a MIL-STD-2525E code writes `00` for
+ * them, so ask for an APP-06(E) standard to carry them.
  */
 export function buildGraphicSidc(props: SidcProperties, options: SidcOptions = {}): string | undefined {
     const entity = getEntityCode(props.name, {direction: props.direction});
     if (entity == null) return undefined;
     const context = options.context ?? (props.exercise ? 'exercise' : 'reality');
-    const sector1 = props.mobility ? SIDC_MOBILITY[props.mobility] : props.mineType ? SIDC_MINE_TYPE[props.mineType] : '00';
+    const standard = options.standard ?? 'MIL-STD-2525E';
+    const sector1 = sector1Digits(props, standard);
+    const sector2 = MIL_STD_2525E.has(standard) ? '00' : SIDC_TERRAIN[props.terrain ?? TacticalGraphicTerrain.unspecified];
     const code = [
-        SIDC_VERSIONS[options.standard ?? 'MIL-STD-2525E'],
+        SIDC_VERSIONS[standard],
         SIDC_CONTEXTS[context],
         SIDC_STANDARD_IDENTITY[props.hostility ?? options.defaultIdentity ?? TacticalGraphicHostility.friend],
         CONTROL_MEASURE_SYMBOL_SET,
@@ -173,7 +196,7 @@ export function buildGraphicSidc(props: SidcProperties, options: SidcOptions = {
         SIDC_ECHELON[props.echelon ?? TacticalGraphicEchelon.unknown],
         entity,
         sector1,
-        SIDC_TERRAIN[props.terrain ?? TacticalGraphicTerrain.unspecified],
+        sector2,
     ].join('');
     return (options.length ?? 20) === 30 ? `${code}0000000000` : code;
 }

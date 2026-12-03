@@ -63,7 +63,7 @@ export class Disrupt extends TacticalGraphicsBase<PointGraphicOptions> {
      * rule as 270502, which is why the mission task and the table 8-17 obstacle effect share
      * this generator.
      */
-    private prongs(base: Feature<LineString>, opts: PointGraphicOptions): Position[][] | undefined {
+    private prongs(base: Feature<LineString>, _opts: PointGraphicOptions): Position[][] | undefined {
         const coords = base.geometry.coordinates;
         if (coords.length < 3) return undefined;
 
@@ -141,7 +141,7 @@ export class Disrupt extends TacticalGraphicsBase<PointGraphicOptions> {
         return this.asMultiPointFeature([coords[0], coords[1], longest ? longest[1] : coords[2]]);
     }
 
-    generateLabels(base: Feature<LineString>, opts: PointGraphicOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts: PointGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature([base.geometry.coordinates[0]]);
     }
 

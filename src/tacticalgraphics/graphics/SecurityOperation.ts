@@ -334,7 +334,7 @@ export class SecurityOperation extends TacticalGraphicsBase<SecurityOperationOpt
         return [line, head];
     }
 
-    generateGraphics(base: Feature<LineString>, opts: SecurityOperationOptions): Feature<MultiLineString> {
+    generateGraphics(base: Feature<LineString>, _opts: SecurityOperationOptions): Feature<MultiLineString> {
         const f = this.frame(base);
         if (!f) return this.asMultiLineStringFeature([]);
 
@@ -375,7 +375,7 @@ export class SecurityOperation extends TacticalGraphicsBase<SecurityOperationOpt
     }
 
     /** The two letters, set just inside each arm's inner end. */
-    generateLabels(base: Feature<LineString>, opts: SecurityOperationOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts: SecurityOperationOptions): Feature<MultiPoint> {
         const f = this.frame(base);
         if (!f) return this.asMultiPointFeature([]);
 

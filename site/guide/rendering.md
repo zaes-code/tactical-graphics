@@ -359,17 +359,20 @@ Object.values(TacticalGraphicName).map(name => (
 latter [returns plain strings](/guide/tactical-graphic-object) and `getDisplayName` wants the
 enum. Either works for the thumbnail itself — both accessors take a `string` too.
 
-Four exports, and one of them is usually all you need:
+Five exports, and one of them is usually all you need:
 
 | Export | Gives you |
 |---|---|
-| `getGraphicThumbnailUrl(name)` | A `data:` URI ready for `<img src>`. Percent-encoded, built on first ask and cached, so re-rendering the same option costs nothing |
-| `getGraphicThumbnailSvg(name)` | The raw `<svg>` markup, for inlining into the DOM — the one to use if you want to restyle it with CSS |
-| `GRAPHIC_THUMBNAIL_SVGS` | The whole `Partial<Record<TacticalGraphicName, string>>`, if you would rather hold the map yourself |
+| `getGraphicThumbnailUrl(name, standard?)` | A `data:` URI ready for `<img src>`. Percent-encoded, built on first ask and cached, so re-rendering the same option costs nothing |
+| `getGraphicThumbnailSvg(name, standard?)` | The raw `<svg>` markup, for inlining into the DOM — the one to use if you want to restyle it with CSS |
+| `GRAPHIC_THUMBNAIL_SVGS` | The whole `Partial<Record<TacticalGraphicName, string>>` as the default standards order draws it, if you would rather hold the map yourself |
+| `GRAPHIC_THUMBNAIL_VARIANTS` | The other standards' versions, for the graphics whose picture differs by standard, keyed by name and then by standard |
 | `GRAPHIC_THUMBNAIL_ASPECT` | `1.53`, the width-to-height ratio of the viewBox every thumbnail is composed against, for sizing the `<img>` |
 
 Both accessors return `undefined` for a name that has no thumbnail, so a picker can render
-a spacer and keep its rows aligned.
+a spacer and keep its rows aligned. Left out, `standard` is the one the configured `standards`
+order resolves the graphic to, so the picture is the version the map draws; pass one to show
+another standard's.
 
 **They are drawn by this library's own paint layer**, through the same seam the two
 renderers use — not traced by hand and not exported from a design tool. A symbol and its

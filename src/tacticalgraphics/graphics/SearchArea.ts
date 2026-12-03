@@ -26,7 +26,7 @@ import * as turf from '../core/turf';
  * the arms varying "independently" in length and orientation. Read off the old path:
  *
  * ```
- *   apex ----(0.060, +0.044)----(0.443, +0.137)
+ *   apex ---------------------(0.443, +0.137)
  *                                      \
  *                                       (0.463, -0.041)----(1.000, 0.000)  tip
  * ```
@@ -36,15 +36,16 @@ import * as turf from '../core/turf';
  * sawtooth both the Template and the Example draw, and is not something a straight leg
  * with a decoration could produce.
  *
- * ## What is deliberately not drawn
+ * ## Field A, the symbol at the vertex
  *
- * The box at the vertex. `A` is the **tactical symbol indicator** — *"the tactical symbol
- * indicator is centred over point 1"* — an associated unit symbol, not text an operator
- * types into this graphic, and the Example fills it with a framed icon. Single-point icons
- * are a unit symbol library's job and this package imports none; the seam for injecting
- * one already exists for cover, guard and screen, and could be widened to cover this if a
- * host ever asks. @see core/securitySymbol.ts, and `GRAPHIC_FIELDS` — this graphic offers
- * no amplifier field, because its plate letters none.
+ * `A` is the **tactical symbol indicator** — *"the tactical symbol indicator is centred over
+ * point 1"* — an associated unit symbol, not text an operator types into this graphic, and
+ * the Example fills it with a framed icon. It is drawn, but not by this generator: a unit
+ * symbol is a unit symbol library's job and this package imports none, so it comes from the
+ * host's centre-symbol provider, as on cover, guard and screen. `searchAreaSymbol` centres it
+ * on the vertex on both renderers, and with no provider registered the vertex stays empty.
+ * @see CENTER_SYMBOL_GRAPHICS, searchAreaSymbol, and `GRAPHIC_FIELDS`: this graphic offers no
+ * amplifier field, because A is a symbol the host supplies, not text.
  */
 
 /**
@@ -53,7 +54,9 @@ import * as turf from '../core/turf';
  * @see the module header for where they come from and the picture they make.
  */
 export const SEARCH_AREA_ARM: readonly (readonly [number, number])[] = [
-    [0.060, 0.044],
+    // The old path's first step, (0.060, +0.044), is gone: it set each arm off sideways from the
+    // vertex, so the two steps made a short flat cap with point 1 in its middle. The arms meet at
+    // point 1 itself, as 2525E p484 draws them.
     [0.443, 0.137],
     [0.463, -0.041],
     [1.0, 0.0],
@@ -88,7 +91,9 @@ function arm(apex: Position, tip: Position, outwardSign: number): Position[] {
     const length = turf.distance(turf.point(apex), turf.point(tip), {units: 'meters'});
     if (!Number.isFinite(length) || length <= 0) return [apex, tip];
 
-    return SEARCH_AREA_ARM.map(([along, across]) => {
+    // From the vertex itself: 2525E p484 draws the two arrows meeting there. A tactical symbol
+    // the host supplies for field A is drawn over the meeting point.
+    return [apex, ...SEARCH_AREA_ARM.map(([along, across]) => {
         // Along the arm first, then square across it — the construction every other
         // offset in this library uses, so "across" means the same thing everywhere.
         const on = turf.destination(turf.point(apex), length * along, bearing, {units: 'meters'});
@@ -96,7 +101,7 @@ function arm(apex: Position, tip: Position, outwardSign: number): Position[] {
         const side = bearing + 90 * outwardSign * Math.sign(across);
         const off = turf.destination(on, length * Math.abs(across), side, {units: 'meters'});
         return off.geometry.coordinates as Position;
-    });
+    })];
 }
 
 /**

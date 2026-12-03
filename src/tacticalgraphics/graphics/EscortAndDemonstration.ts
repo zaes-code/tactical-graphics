@@ -39,7 +39,7 @@ export class Escort extends TacticalGraphicsBase {
     name: string = TacticalGraphicName.Escort;
     type: string = 'LineString';
 
-    generateGraphics(base: Feature<LineString>, opts?: IBaseGraphicOptions): Feature<LineString> {
+    generateGraphics(base: Feature<LineString>, _opts?: IBaseGraphicOptions): Feature<LineString> {
         const c = base.geometry.coordinates;
         // Points 2 and 3 are the span; point 1 is the centre, which the label rides.
         return this.asLineStringFeature(c.length >= 3 ? [c[1], c[2]] : c);

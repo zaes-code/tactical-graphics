@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Which graphics flip, and which handle flips them
  *

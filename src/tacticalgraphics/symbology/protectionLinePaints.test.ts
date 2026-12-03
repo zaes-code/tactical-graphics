@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # APP-06's five protection lines, pinned against their draw rules
  *
@@ -12,7 +13,7 @@ import type {Paint, PaintContext, PaintFeature, ProjectedPosition} from '../core
 import * as turf from '../core/turf';
 import {renderTacticalGraphic} from '../core/render';
 import {TacticalGraphicHostility, TacticalGraphicMineType, TacticalGraphicName, TacticalGraphicStatus} from '../core/type';
-import {TacticalGraphicsConfig, setTacticalGraphicsConfig} from '../core/config';
+import {TacticalGraphicsConfig, configureTacticalGraphics, resetTacticalGraphicsConfig, setTacticalGraphicsConfig} from '../core/config';
 import {
     fortifiedPositionPaint,
     mineClusterPaint,
@@ -336,6 +337,10 @@ describe('APP-06 290101 — the mineline is a string of mines', () => {
 });
 
 describe('APP-06 290500 — trip wire', () => {
+    // The stake glyph is APP-6(E)'s version; MIL-STD-2525E draws a straight line and a `t`.
+    beforeEach(() => configureTacticalGraphics({standards: ['APP-6(E)']}));
+    afterEach(() => resetTacticalGraphicsConfig());
+
     it('puts the stake at point 1 and leaves point 2 bare', () => {
         const paints = tripWirePaint()(feature(TacticalGraphicName.TripWire), context());
         const glyph = lines(paints).filter(path => path !== EAST);

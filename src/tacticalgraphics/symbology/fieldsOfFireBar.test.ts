@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The bar is a share of the leg, not a slab
  *

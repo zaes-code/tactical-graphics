@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # APP-06 §8.10 Table 8-12 — the maritime control areas
  *
@@ -277,7 +278,9 @@ describe('the label blocks, which are three different arrangements', () => {
             anchorFeature(name, {width: 40_000, length: 224_000, rotation: 30}), context,
         );
         const block = marks.find(m => String(m.text?.text ?? '').includes('AM1'))!;
-        expect((block.geometry as {coordinates: ProjectedPosition}).coordinates[1]).toBeLessThan(-200_000);
+        // Anchored on the shape's lower edge, the gap below it carried as an offset so it can shrink with the text.
+        expect((block.geometry as {coordinates: ProjectedPosition}).coordinates[1]).toBeLessThanOrEqual(-200_000);
+        expect(block.text!.offsetYPx).toBeGreaterThan(0);
     });
 
     it('drops the axis block under "name only", and keeps the designation', () => {
@@ -306,7 +309,7 @@ describe('the label blocks, which are three different arrangements', () => {
             startDate: '051030ZAPR2025',
             endDate: '051600ZAPR2025',
         });
-        expect(drawn).toEqual(['N', '051030ZAPR2025 - 051600ZAPR2025']);
+        expect(drawn).toEqual(['N', '051030ZAPR2025 -', '051600ZAPR2025']);
     });
 
     it('puts the radar search designation out in the search area, not at the anchor', () => {

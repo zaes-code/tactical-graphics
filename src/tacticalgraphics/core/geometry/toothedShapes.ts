@@ -20,7 +20,7 @@ export function generatePolygonTriangles(
     outward: boolean = true,
 ): Position[][] {
     if (!polygonRings || polygonRings.length === 0) {
-        console.warn("Input polygon has no rings.");
+        // Nothing to put teeth on.
         return [];
     }
     const exteriorRing = polygonRings[0];
@@ -67,7 +67,7 @@ export function generatePolygonTriangles(
     const effectiveGap = totalGapSpace / N_total;
 
     if (effectiveGap < 0) {
-        console.warn("Negative effective gap. Check input values.");
+        // The teeth do not fit at this size: drawn without them, which is not an error.
         return [];
     }
 
@@ -193,7 +193,7 @@ export function generateMultiLineStringTriangles(
     outward: boolean = true
 ): Position[][] {
     if (!multiLineStringCoords || multiLineStringCoords.length === 0) {
-        console.warn("Input MultiLineString has no linestrings.");
+        // Nothing to put teeth on.
         return [];
     }
 
@@ -216,7 +216,7 @@ export function generateMultiLineStringTriangles(
         const lineString = multiLineStringCoords[lsIndex];
 
         if (lineString.length < 2) {
-            console.warn(`LineString ${lsIndex} has fewer than 2 points, skipping.`);
+            // A single point has no segment to put teeth on.
             continue;
         }
 
@@ -242,7 +242,7 @@ export function generateMultiLineStringTriangles(
     }
 
     if (segments.length === 0) {
-        console.warn("No valid segments found in MultiLineString.");
+        // Nothing to put teeth on.
         return [];
     }
 
@@ -262,7 +262,7 @@ export function generateMultiLineStringTriangles(
     const effectiveGap = totalGapSpace / N_total;
 
     if (effectiveGap < 0) {
-        console.warn("Negative effective gap. Check input values.");
+        // The teeth do not fit at this size: drawn without them, which is not an error.
         return [];
     }
 

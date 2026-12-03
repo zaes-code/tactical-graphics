@@ -419,6 +419,8 @@ export function synthesizedBase(
     // Its three points are a tip and an arc's two ends, which no other layout here describes.
     // @see arcAndArrowBase
     if (name === TacticalGraphicName.Ambush) return arcAndArrowBase(center, half);
+    // The opening's two ends and the arrow's tail. @see containBase
+    if (name === TacticalGraphicName.Contain) return containBase(center, half);
     // Its bar sits under the far one, which is the opposite side from every other graphic
     // `frontEdgeBase` serves. @see railCrossingBase
     if (drawsAsRailCrossing(name)) return railCrossingBase(center, half, points);
@@ -652,6 +654,18 @@ export function arcAndArrowBase(center: Position, half: number): Position[] {
     const radius = (2 * half) / (reach + cos60);
     const arcX = cx - half + reach * radius + radius * cos60;
     return [[cx - half, cy], [arcX, cy + radius * sin60], [arcX, cy - radius * sin60]];
+}
+
+/**
+ * 151204 contain across the run: the semicircle at its west end, opening east, and point 3 at
+ * the east end, so the sample shows the arrow and its `ENY`. The radius is a third of the run,
+ * which leaves the shaft outside the semicircle long enough to carry the text. @see containPaint
+ */
+export function containBase(center: Position, half: number): Position[] {
+    const [cx, cy] = center;
+    const radius = (2 * half) / 3;
+    const opening = cx - half + radius;
+    return [[opening, cy + radius], [opening, cy - radius], [cx + half, cy]];
 }
 
 /**

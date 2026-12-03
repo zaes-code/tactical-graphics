@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Labels stay on their graphic, and go when they are too small to read.
  *
@@ -91,7 +92,7 @@ describe('ACP labels', () => {
         };
         const corridor = buildPaintedGraphic(N.AirCorridor, base, {width: 2500}, 50)!;
         expect(corridor.labels?.graphicSize).toBe(1250);
-        const acp = paintGraphic(corridor, context(20)).find(p => p.text?.text === 'ACP 1')!;
+        const acp = paintGraphic(corridor, context(20)).find(p => p.text?.text === 'ACP\n1')!;
         // The circle is 1250 m across at 20 m/px, so about 62 px in radius: the label fills its
         // share of that, capped at the largest a graphic's label is drawn.
         expect(acp.text!.scale).toBeGreaterThan(1);

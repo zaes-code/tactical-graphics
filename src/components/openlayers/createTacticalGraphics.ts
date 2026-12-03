@@ -14,7 +14,9 @@
 import type {Map} from 'ol';
 import type {FeatureCollection} from 'geojson';
 import {
+    TacticalGraphicError,
     TacticalGraphicName,
+    assertReadableSnapshotVersion,
     allowedGestures,
     geometryConfigKey,
     type AllowedGestures,
@@ -154,6 +156,12 @@ export function createTacticalGraphics(map: Map, options: OpenLayersEngineOption
         snapshot: () => serializeTacticalGraphics(manager),
 
         restore(snapshot: FeatureCollection) {
+            // Checked before clearing, as MapLibre's restore does: a file refused outright (not a
+            // collection, or a newer version) throws and leaves the map as it was.
+            if (!snapshot || typeof snapshot !== 'object' || ((snapshot as {features?: unknown}).features !== undefined && !Array.isArray(snapshot.features))) {
+                throw new TacticalGraphicError('A snapshot must be a GeoJSON FeatureCollection, got ' + (snapshot === null ? 'null' : typeof snapshot) + '.');
+            }
+            assertReadableSnapshotVersion(snapshot);
             clearAllGraphics(manager);
             restoreTacticalGraphics(manager, snapshot);
             // Every graphic comes back drawn in full. The snapshot carries no "name only"

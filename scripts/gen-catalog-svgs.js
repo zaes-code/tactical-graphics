@@ -100,6 +100,19 @@ const ONLY = argOf('--only', null);
 /** Report whether regenerating would change anything, and write nothing. @see main */
 const CHECK = argv.includes('--check');
 /**
+ * Draw every graphic that takes a hostility as hostile, with ENY where the symbol shows it.
+ * The catalog leaves hostility out because it is compared against black-and-white plates; the
+ * hostile variant is the second reference render, so the colour and ENY placement have a
+ * picture to be signed off against too.
+ */
+const HOSTILE = argv.includes('--hostile');
+/**
+ * Keep the corridors' amplifier block (name, width, altitudes, DTGs). The catalog drops it because
+ * at tile size it covers the corridor; a reference render that is compared with a plate needs it.
+ * @see TEXT_AMPLIFIERS, paintPropsFor
+ */
+const CORRIDOR_TEXT = argv.includes('--corridor-text');
+/**
  * The tile a thumbnail is composed against. A graphic may be painted into a multiple
  * of it — @see ZOOM_STEPS — and the page scales whatever comes out to its own grid, so
  * these are proportions rather than pixels a viewer ever sees.
@@ -114,6 +127,14 @@ try {
     console.error('Could not load dist/cjs — run `npm run build` first.\n' + e.message);
     process.exit(1);
 }
+
+/**
+ * The standards order to draw under, comma-separated (`--standards APP-6(E)`). Each graphic is drawn
+ * as the first listed standard that defines it; the reference renders use this to draw every
+ * standard's version. Left out, the library's default order applies.
+ */
+const STANDARDS = argOf('--standards', null);
+if (STANDARDS) lib.configureTacticalGraphics({standards: STANDARDS.split(',').map(s => s.trim())});
 
 const {
     TacticalGraphicName,
@@ -609,7 +630,7 @@ const AMPLIFIERS = {
 
     // Selectors.
     echelon: 'Battalion/Squadron',
-    direction: 'ONE_WAY',
+    direction: 'One Way',
     mineType: 'Antitank Mine',
 
     // The range fans draw one ring per band and nothing without them.
@@ -622,7 +643,7 @@ const AMPLIFIERS = {
  * line of text over them.
  */
 function paintPropsFor(name, props) {
-    if (!isCorridor(name)) return props;
+    if (!isCorridor(name) || CORRIDOR_TEXT) return props;
     const painted = Object.assign({}, props);
     delete painted.width;
     return painted;
@@ -727,8 +748,11 @@ function amplifiersFor(name, drop) {
             const keys = FIELD_FOR_AMPLIFIER[field];
             if (keys && !keys.some(k => fields[k])) delete amp[field];
         }
+        // The second code has a switch of its own, off where the standard shares one code.
+        if (fields.secondCountryCode === false) delete amp.secondCountryCode;
     }
-    if (isCorridor(name)) for (const field of TEXT_AMPLIFIERS) delete amp[field];
+    if (isCorridor(name) && !CORRIDOR_TEXT) for (const field of TEXT_AMPLIFIERS) delete amp[field];
+    if (HOSTILE && getGraphicFields && getGraphicFields(name).hostility) amp.hostility = 'Hostile/Faker';
     if (IS_THUMB) {
         const keep = THUMBNAIL_TEXT_BY_KIND[kindOf(name)];
         for (const field of TEXT_AMPLIFIERS) if (!keep.includes(field)) delete amp[field];
@@ -805,7 +829,10 @@ function paintsFor(name, resolution, drop) {
     const run = (fn, geom, extra) => {
         if (!fn || !geom) return null;
         try {
-            const r = fn({geometry: geom, properties: paintProps, graphicSize: props.radius, ring, bounds, ...extra}, ctx);
+            // A corridor's circles and rails are drawn at half its width, and the engines stamp that
+            // radius as its size; the bag's own radius would size the ACP text for circles it never drew.
+            const graphicSize = isCorridor(name) && props.width ? props.width / 2 : props.radius;
+            const r = fn({geometry: geom, properties: paintProps, graphicSize, ring, bounds, ...extra}, ctx);
             // Each half fitted on its own, as both renderers do. @see withFittedDashes
             return Array.isArray(r) ? withFittedDashes(r, ctx) : [];
         } catch (e) {
@@ -935,15 +962,23 @@ function emitPaints(paints, toPx) {
         // ── Fills (closed geometry only) ──
         if (p.fill && (g.type === 'Polygon' || g.type === 'MultiPolygon')) {
             let fillRef = esc(p.fill.color);
-            if (p.fill.pattern && p.fill.pattern.kind === 'diagonal') {
+            // `diagonal` is one set of lines at 45 degrees; `cross` adds the perpendicular set (the
+            // severely restricted terrain's dense hatch). Any other kind would fall back to a flat
+            // fill and hide the texture, so it fails the run instead.
+            if (p.fill.pattern && (p.fill.pattern.kind === 'diagonal' || p.fill.pattern.kind === 'cross')) {
                 const id = `hatch${patternSeq++}`;
                 const sz = Math.max(3, p.fill.pattern.sizePx);
+                const line = (x1, y1, x2, y2) =>
+                    `<line x1="${n2(x1)}" y1="${n2(y1)}" x2="${n2(x2)}" y2="${n2(y2)}" stroke="${esc(p.fill.pattern.color)}" stroke-width="${n2(p.fill.pattern.lineWidthPx)}"/>`;
                 defs.push(
                     `<pattern id="${id}" width="${n2(sz)}" height="${n2(sz)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
-                        `<line x1="0" y1="0" x2="0" y2="${n2(sz)}" stroke="${esc(p.fill.pattern.color)}" stroke-width="${n2(p.fill.pattern.lineWidthPx)}"/>` +
+                        line(0, 0, 0, sz) +
+                        (p.fill.pattern.kind === 'cross' ? line(0, 0, sz, 0) : '') +
                         `</pattern>`,
                 );
                 fillRef = `url(#${id})`;
+            } else if (p.fill.pattern) {
+                throw new Error(`fill pattern "${p.fill.pattern.kind}" is not drawn by this script`);
             }
             const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
             for (const rings of polys) body.push(`<path d="${ringsToPath(rings)}" fill="${fillRef}" fill-rule="evenodd"/>`);
@@ -1040,8 +1075,13 @@ function emitPaints(paints, toPx) {
                 if (lines.length === 1) {
                     body.push(`<text ${a.join(' ')}>${esc(p.text.text)}</text>`);
                 } else {
+                    // The block sits on its anchor the way both engines set it: centred on a
+                    // middle baseline, ending on a bottom one. SVG would hang every line after
+                    // the first below the anchor.
+                    const step = size * 1.15;
+                    const lead = baseline === 'central' ? (-(lines.length - 1) * step) / 2 : baseline === 'alphabetic' ? -(lines.length - 1) * step : 0;
                     const spans = lines
-                        .map((ln, i) => `<tspan x="${n2(x + dx)}" dy="${i === 0 ? 0 : n2(size * 1.15)}">${esc(ln)}</tspan>`)
+                        .map((ln, i) => `<tspan x="${n2(x + dx)}" dy="${n2(i === 0 ? lead : step)}">${esc(ln)}</tspan>`)
                         .join('');
                     body.push(`<text ${a.join(' ')}>${spans}</text>`);
                 }
@@ -1182,6 +1222,21 @@ function distanceToRing(ring, x, y) {
 const ZOOM_STEPS = [1, 1.3, 1.7, 2.2];
 
 /**
+ * The rung a graphic's reference render starts on, where the smallest canvas puts its amplifier
+ * block under the legibility floor and the paint draws only its prefix. The ladder cannot see that,
+ * since a dropped block overlaps nothing. The airspace coordination areas carry the longest block
+ * in the library, GRID and an effective-time range among it.
+ */
+const MIN_ZOOM = {
+    AirSpaceCoordinationAreaRectangular: 2.2,
+    AirSpaceCoordinationAreaIrregular: 2.2,
+    AirSpaceCoordinationAreaCircular: 2.2,
+};
+
+/** The corridors' ACP circles are half the corridor wide, and `ACP` over its number needs room to be read. */
+const CORRIDOR_MIN_ZOOM = 2.2;
+
+/**
  * The thumbnail profile climbs further, because it asks the ladder a second question.
  * An amplifier stack has to clear the boundary AROUND it rather than just the other
  * label across the tile, and a centred stack in a bean needs more room than two ends of
@@ -1209,7 +1264,8 @@ function buildSvg(name) {
     let best = null;
     const steps = IS_THUMB ? THUMBNAIL_ZOOM_STEPS : ZOOM_STEPS;
     for (const drop of IS_THUMB ? THUMBNAIL_AMPLIFIER_FALLBACKS : AMPLIFIER_FALLBACKS) {
-        for (const k of zoomable ? steps : [1]) {
+        const from = IS_THUMB ? 1 : MIN_ZOOM[name] ?? (isCorridor(name) ? CORRIDOR_MIN_ZOOM : 1);
+        for (const k of zoomable ? steps.filter(step => step >= from) : [from]) {
             const attempt = buildAt(name, k, drop);
             if (!attempt) continue;
             if (process.env.TG_DEBUG) console.error(`  ${name} k=${k} drop=[${drop}] overlap=${attempt.overlap.toFixed(3)} inset=${attempt.inset.toFixed(2)}`);
@@ -1419,7 +1475,91 @@ const THUMB_MODULE = 'graphicThumbnails.ts';
  */
 const tsString = s => "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n') + "'";
 
+/** The generated module's doc comment for the variants table. */
+const THUMBNAIL_LOOKUP_HEAD = [
+    '/**',
+    " * Each graphic's other standards' versions, where its picture differs by standard, keyed by",
+    ' * the standard each was drawn as. A graphic missing here looks the same in every standard',
+    ' * that defines it.',
+    ' */',
+    '',
+].join('\n');
+
+/** The generated module's two lookups, which pick the version the configured order resolves to. */
+const THUMBNAIL_LOOKUP = [
+    '/**',
+    ' * The markup for one graphic as `standard` draws it, or `undefined` for a name nothing paints.',
+    ' * The standard defaults to the one the configured priority resolves the graphic to, so a',
+    ' * picker shows the version the map will draw.',
+    ' */',
+    'export function getGraphicThumbnailSvg(',
+    '    name: TacticalGraphicName | string,',
+    '    standard: SymbologyStandard = resolveStandard(name as TacticalGraphicName),',
+    '): string | undefined {',
+    '    return GRAPHIC_THUMBNAIL_VARIANTS[name as TacticalGraphicName]?.[standard] ?? GRAPHIC_THUMBNAIL_SVGS[name as TacticalGraphicName];',
+    '}',
+    '',
+    'const urlCache = new Map<string, string>();',
+    '',
+    '/**',
+    ' * The same thumbnail as a `data:` URI, ready for `<img src>`.',
+    ' *',
+    ' * Percent-encoded rather than base64 — it is a third smaller and stays readable in',
+    ' * devtools. Built on first ask and cached per standard, so a picker that renders the same',
+    ' * option on every keystroke encodes each one once.',
+    ' */',
+    'export function getGraphicThumbnailUrl(',
+    '    name: TacticalGraphicName | string,',
+    '    standard: SymbologyStandard = resolveStandard(name as TacticalGraphicName),',
+    '): string | undefined {',
+    '    const key = `${name as string}|${standard}`;',
+    '    const cached = urlCache.get(key);',
+    '    if (cached) return cached;',
+    '    const svg = getGraphicThumbnailSvg(name, standard);',
+    '    if (!svg) return undefined;',
+    "    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);",
+    '    urlCache.set(key, url);',
+    '    return url;',
+    '}',
+    '',
+].join('\n');
+
+/**
+ * Each graphic as every other standard draws it, where that differs from the default render.
+ *
+ * Drawn by running this script again with each standard alone at the front of the order, since
+ * the library reads its order from one global config. Keyed by the standard the graphic
+ * resolved to in that run, so a graphic a standard does not define never gains a version under
+ * that standard's name. @see GRAPHIC_THUMBNAIL_VARIANTS
+ */
+function standardVariants() {
+    const {execFileSync} = require('child_process');
+    const os = require('os');
+    const variants = new Map();
+    for (const standard of lib.getStandards()) {
+        const file = path.join(os.tmpdir(), `thumb-variants-${process.pid}-${standard.replace(/[^A-Za-z0-9]/g, '')}.json`);
+        execFileSync(process.execPath, [__filename, '--profile', 'thumbnail', '--standards', standard, '--emit-json', file], {stdio: 'ignore'});
+        const drawn = JSON.parse(fs.readFileSync(file, 'utf8'));
+        fs.unlinkSync(file);
+        for (const [name, {standard: resolved, svg}] of Object.entries(drawn)) {
+            if (svg === svgs.get(name)) continue;
+            if (!variants.has(name)) variants.set(name, {});
+            variants.get(name)[resolved] = svg;
+        }
+    }
+    return variants;
+}
+
 function thumbnailModule() {
+    const variantEntries = [...standardVariants().entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([name, byStandard]) => {
+            const rows = Object.keys(byStandard)
+                .sort()
+                .map(standard => `        '${standard}': ${tsString(byStandard[standard].trim())},`);
+            return [`    ${name}: {`, ...rows, '    },'].join('\n');
+        })
+        .join('\n');
     const entries = [...svgs.entries()]
         .sort((a, b) => a[0].localeCompare(b[0]))
         .map(([name, svg]) => `    ${name}: ${tsString(svg.trim())},`)
@@ -1437,33 +1577,30 @@ function thumbnailModule() {
         ` *\n` +
         ` * @module @zaes/tactical-graphics/thumbnails\n` +
         ` */\n` +
-        `import type {TacticalGraphicName} from '../core/type';\n\n` +
+        `import type {TacticalGraphicName} from '../core/type';\n` +
+        `import type {SymbologyStandard} from '../core/config';\n` +
+        `import {resolveStandard} from '../core/standards';\n\n` +
         `/** The viewBox every thumbnail is composed against, before its own zoom multiple. */\n` +
         `export const GRAPHIC_THUMBNAIL_ASPECT = ${n2(BASE_TILE_W / BASE_TILE_H)};\n\n` +
-        `/** Raw SVG markup, keyed by graphic name. @see getGraphicThumbnailUrl for an \`<img src>\`. */\n` +
+        `/** Raw SVG markup, keyed by graphic name, as the default order draws it. @see getGraphicThumbnailSvg */\n` +
         `export const GRAPHIC_THUMBNAIL_SVGS: Partial<Record<TacticalGraphicName, string>> = {\n${entries}\n};\n\n` +
-        `/** The markup for one graphic, or \`undefined\` for a name nothing paints. */\n` +
-        `export function getGraphicThumbnailSvg(name: TacticalGraphicName | string): string | undefined {\n` +
-        `    return GRAPHIC_THUMBNAIL_SVGS[name as TacticalGraphicName];\n` +
-        `}\n\n` +
-        `const urlCache = new Map<string, string>();\n\n` +
-        `/**\n` +
-        ` * The same thumbnail as a \`data:\` URI, ready for \`<img src>\`.\n` +
-        ` *\n` +
-        ` * Percent-encoded rather than base64 — it is a third smaller and stays readable in\n` +
-        ` * devtools. Built on first ask and cached, so a picker that renders the same option\n` +
-        ` * on every keystroke encodes each one once.\n` +
-        ` */\n` +
-        `export function getGraphicThumbnailUrl(name: TacticalGraphicName | string): string | undefined {\n` +
-        `    const cached = urlCache.get(name as string);\n` +
-        `    if (cached) return cached;\n` +
-        `    const svg = getGraphicThumbnailSvg(name);\n` +
-        `    if (!svg) return undefined;\n` +
-        `    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);\n` +
-        `    urlCache.set(name as string, url);\n` +
-        `    return url;\n` +
-        `}\n`
+        THUMBNAIL_LOOKUP_HEAD +
+        `export const GRAPHIC_THUMBNAIL_VARIANTS: Partial<Record<TacticalGraphicName, Partial<Record<SymbologyStandard, string>>>> = {\n${variantEntries}\n};\n\n` +
+        THUMBNAIL_LOOKUP
     );
+}
+
+/*
+ * `--emit-json <file>`: one run of the variant pass. Writes what this run drew, with the standard
+ * each graphic resolved to under its order, and stops before touching the module.
+ * @see standardVariants
+ */
+const EMIT_JSON = argOf('--emit-json', null);
+if (EMIT_JSON) {
+    const out = {};
+    for (const [name, svg] of svgs) out[name] = {standard: lib.resolveStandard(name), svg};
+    fs.writeFileSync(EMIT_JSON, JSON.stringify(out), 'utf8');
+    process.exit(0);
 }
 
 let stale = false;

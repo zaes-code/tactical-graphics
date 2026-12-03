@@ -20,7 +20,7 @@ import {
     Typography,
 } from '@mui/material';
 import {formatDistance} from './openlayers/openlayerStyles';
-import {ALTITUDE_UNIT_SUFFIX, AltitudeDatum, getAltitudeUnit, targetAttitudeMils} from '@zaes/tactical-graphics';
+import {ALTITUDE_UNIT_SUFFIX, AltitudeDatum, getAltitudeUnit, omittedFields, targetAttitudeMils} from '@zaes/tactical-graphics';
 import {GraphicLabels, RangeFanConfig} from '../utils/graphicLinkRegistry';
 import type {GraphicGeometryState} from './openlayers/graphicProperties';
 import type {FeaturePropertiesSource, SelectedGraphic} from './featurePropertiesSource';
@@ -110,7 +110,7 @@ export function shownLabels(selection: SelectedGraphic): GraphicLabels {
         labels.countryCode = stored.countryCode ?? '';
         // The second code belongs to the second designation, so it only exists where there
         // is one. @see the Country Code inputs below
-        if (fields.identifier2) labels.secondCountryCode = stored.secondCountryCode ?? '';
+        if (fields.identifier2 && fields.secondCountryCode !== false) labels.secondCountryCode = stored.secondCountryCode ?? '';
     }
     if (fields.additionalInfo) labels.additionalInfo = stored.additionalInfo ?? '';
     // The three selectors that carry a stored value into the dialog rather than a string.
@@ -186,6 +186,18 @@ export function shownLabels(selection: SelectedGraphic): GraphicLabels {
         }
     }
 
+    /*
+     * **A value the configured standard does not box is kept, not dropped.** The edit replaces the
+     * bag, so anything left out of it is deleted from the graphic. That is right for a value no
+     * standard boxes, but a value another standard does box (APP-6(E)'s country code on the fire
+     * support coordination line, under the default order) must survive an edit made under this one
+     * and reappear when the order changes. It is carried through unchanged; this dialog cannot edit
+     * it. @see omittedFields
+     */
+    for (const field of omittedFields(selection.graphicName)) {
+        const value = stored[field as keyof GraphicLabels];
+        if (value !== undefined) (labels as unknown as Record<string, unknown>)[field] = value;
+    }
     return labels;
 }
 
@@ -633,7 +645,7 @@ const TacticalGraphicsDialog: React.FC<TacticalGraphicsDialogProps> = ({source})
                                         </FormControl>
                                     </Box>
                                 )}
-                                {fields.countryCodes && fields.identifier2 && (
+                                {fields.countryCodes && fields.identifier2 && fields.secondCountryCode !== false && (
                                     <Box sx={{minWidth: 180, mt: 1}}>
                                         <FormControl fullWidth variant="outlined">
                                             <InputLabel htmlFor="second-country-code-input">Other Country Code</InputLabel>

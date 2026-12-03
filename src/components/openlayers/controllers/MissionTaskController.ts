@@ -180,7 +180,7 @@ export class MissionTaskController implements TacticalGraphicHandler {
         (this.graphic as {setOffsetFromPoint?: (c: Coordinate) => void}).setOffsetFromPoint?.(coordinate);
     };
 
-    onResolutionChangeFunc(e: ObjectEvent): void {
+    onResolutionChangeFunc(_e: ObjectEvent): void {
     }
 
     /**
@@ -189,7 +189,7 @@ export class MissionTaskController implements TacticalGraphicHandler {
      * top of it. The marker itself comes from `drawMarkerStyle` — shared with the draw
      * style every other graphic gets, so the two cannot drift.
      */
-    drawStyleFunc: StyleFunction = (feature: FeatureLike, resolution: number): Style | undefined => {
+    drawStyleFunc: StyleFunction = (feature: FeatureLike, _resolution: number): Style | undefined => {
         const geomType = feature.getGeometry()?.getType();
         if (geomType === 'Circle') {
             return new Style({}); // suppress actual circle rendering

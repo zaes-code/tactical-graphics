@@ -3,6 +3,33 @@ import {MovementGraphicOptions, TacticalGraphicName} from "../core/type";
 import {Feature, LineString, MultiLineString, MultiPoint, Position} from "geojson";
 import geometryService from "../core/GeometryService";
 import * as turf from '../core/turf';
+import {resolveStandard} from '../core/standards';
+import {feintChevronSteps} from '../core/geometry/arrows';
+
+/**
+ * How far the outer chevron's tip sits past the inner head's, in head sizes: 140601's solid
+ * outer chevron and 140605's dashed one alike. @see createExtendedArrow, whose inset it is
+ */
+const OUTER_CHEVRON_LEAD = 0.6;
+
+/**
+ * `coords` with its last point moved `meters` back along its last segment, never more than
+ * most of that segment.
+ *
+ * APP-06 puts point 1 at the tip of the whole symbol, which on 140601 and 140605 is the outer
+ * chevron, ahead of the head the shaft ends in. The generator builds the head on the shortened
+ * line, so the outer tip lands on the point the operator placed and its grip sits on the ink.
+ */
+function pulledBack(coords: Position[], meters: number): Position[] {
+    if (coords.length < 2 || !(meters > 0)) return coords;
+    const last = coords[coords.length - 1];
+    const previous = coords[coords.length - 2];
+    const segment = turf.distance(turf.point(previous), turf.point(last), {units: 'meters'});
+    const back = Math.min(meters, segment * 0.8);
+    if (!(back > 0)) return coords;
+    const moved = turf.destination(last, back, turf.bearing(last, previous), {units: 'meters'}).geometry.coordinates as Position;
+    return [...coords.slice(0, -1), moved];
+}
 
 export class DirectionOfSupportingAttack extends TacticalGraphicsBase<MovementGraphicOptions> {
     name: string = TacticalGraphicName.DirectionOfSupportingAttack;
@@ -32,7 +59,7 @@ export class DirectionOfSupportingAttack extends TacticalGraphicsBase<MovementGr
         return this.asMultiPointFeature(base.geometry.coordinates);
     }
 
-    generateLabels(base: Feature<LineString>, opts?: MovementGraphicOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts?: MovementGraphicOptions): Feature<MultiPoint> {
         let baseCoords = base.geometry.coordinates;
         return this.asMultiPointFeature(baseCoords.slice(0, 2));
     }
@@ -45,7 +72,8 @@ export class DirectionOfMainAttack extends TacticalGraphicsBase<MovementGraphicO
 
     generateGraphics(base: Feature<LineString>, opts?: MovementGraphicOptions): Feature<MultiLineString> {
         let size: number = opts?.size || 20;
-        let baseCoords = base.geometry.coordinates;
+        // Point 1 is the tip of the outer chevron, so the head is built that far short of it.
+        let baseCoords = pulledBack(base.geometry.coordinates, size * OUTER_CHEVRON_LEAD);
         let arrowCoords: Position[] = geometryService.createDirectionOfMainAttackArrow(baseCoords, size);
         return this.asMultiLineStringFeature([baseCoords, arrowCoords]);
     }
@@ -67,7 +95,7 @@ export class DirectionOfMainAttack extends TacticalGraphicsBase<MovementGraphicO
         return this.asMultiPointFeature(base.geometry.coordinates);
     }
 
-    generateLabels(base: Feature<LineString>, opts?: MovementGraphicOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts?: MovementGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature(base.geometry.coordinates.slice(0, 2));
     }
 
@@ -80,8 +108,11 @@ export class DirectionOfMainAttackFeint extends TacticalGraphicsBase<MovementGra
 
     generateGraphics(base: Feature<LineString>, opts?: MovementGraphicOptions): Feature<MultiLineString> {
         let size: number = opts?.size || 20;
-        let baseCoords = base.geometry.coordinates;
-        let arrowCoords: Position[][] = geometryService.createDirectionOfFeintAttackArrow(baseCoords, size);
+        // FM 1-02.2 builds the feint on 140602's double head; APP-6(E) on a single open head.
+        const withMainHead = resolveStandard(TacticalGraphicName.DirectionOfMainAttackFeint) === 'FM 1-02.2';
+        // Point 1 is the tip of the dashed chevron, so the head is built that far short of it.
+        let baseCoords = pulledBack(base.geometry.coordinates, size * OUTER_CHEVRON_LEAD * feintChevronSteps(withMainHead));
+        let arrowCoords: Position[][] = geometryService.createDirectionOfFeintAttackArrow(baseCoords, size, withMainHead);
         return this.asMultiLineStringFeature([baseCoords, ...arrowCoords]);
     }
 
@@ -102,7 +133,7 @@ export class DirectionOfMainAttackFeint extends TacticalGraphicsBase<MovementGra
         return this.asMultiPointFeature(base.geometry.coordinates);
     }
 
-    generateLabels(base: Feature<LineString>, opts?: MovementGraphicOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts?: MovementGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature(base.geometry.coordinates.slice(0, 2));
     }
 
@@ -220,7 +251,7 @@ export class AviationDirectionOfAttack extends TacticalGraphicsBase<MovementGrap
         return this.asMultiPointFeature(base.geometry.coordinates);
     }
 
-    generateLabels(base: Feature<LineString>, opts?: MovementGraphicOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts?: MovementGraphicOptions): Feature<MultiPoint> {
         let baseCoords = base.geometry.coordinates;
         return this.asMultiPointFeature(baseCoords.slice(0, 2));
     }

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The wire's marks belong to the run they sit on
  *
@@ -17,7 +18,7 @@ import {resetTacticalGraphicsConfig} from '../core/config';
 import {wireObstaclePaint} from './obstaclePaints';
 
 /** One metre per pixel, so a screen size and a ground size are the same number. */
-const context: PaintContext = {resolution: 1, measureText: (text, font) => text.length * 10};
+const context: PaintContext = {resolution: 1, measureText: (text, _font) => text.length * 10};
 
 /** An L: 400 along the x axis, then 300 up, with a right angle between them. */
 const CORNER: ProjectedPosition = [400, 0];

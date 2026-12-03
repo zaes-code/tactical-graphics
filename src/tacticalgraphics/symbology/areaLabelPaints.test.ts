@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # An area keeps its doctrinal prefix when its name is too small to read
  *

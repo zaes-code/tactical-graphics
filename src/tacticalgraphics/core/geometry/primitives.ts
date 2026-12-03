@@ -200,25 +200,100 @@ export function project([lon, lat]: Position): number[] {
     return [x, y];
 }
 
+/**
+ * Web Mercator meters per ground meter at a latitude: sec(latitude).
+ *
+ * A size stated in ground meters and laid out in `project`ed space has to be multiplied
+ * by this, or it shrinks by cos(latitude): half its size at 60° N. Clamped to Mercator's
+ * own latitude limit so it stays finite at the pole.
+ */
+export function mercatorScale(lat: number): number {
+    const clamped = Math.max(-85.0511, Math.min(85.0511, lat));
+    return 1 / Math.cos((clamped * Math.PI) / 180);
+}
+
+/**
+ * A unit direction taken in degrees (lon, lat), turned into the same direction in
+ * `project`ed space at `lat`. Mercator stretches north-south by sec(latitude) relative to
+ * a degree grid, so a diagonal read off raw degrees points the wrong way away from the
+ * equator. A no-op at the equator.
+ */
+export function degreeDirectionToMercator([dx, dy]: Position, lat: number): Position {
+    const x = dx;
+    const y = dy * mercatorScale(lat);
+    const len = Math.hypot(x, y);
+    return len > 0 ? [x / len, y / len] : [dx, dy];
+}
+
 export function unproject([x, y]: number[]): Position {
     const lon = (x / EARTH_RADIUS_METERS) * 180 / Math.PI;
     const lat = (2 * Math.atan(Math.exp(y / EARTH_RADIUS_METERS)) - Math.PI / 2) * 180 / Math.PI;
     return [lon, lat];
 }
 
-export function computeParallelLineString(coords: Coordinate[], offsetPixels: number): Position[] {
-    const cleanedCoords = coords.filter((c, i, arr) => {
+/**
+ * The line held `offsetMeters` of ground distance to one side, vertex for vertex.
+ * Positive is the right of travel, negative the left.
+ *
+ * Each vertex moves along its own geodesic normal, so the offset is the same on the
+ * ground in every direction and at every latitude. `turf.lineOffset`, which this
+ * replaced, offsets in degrees on a plane: an east-west offset shrank by cos(latitude),
+ * and a breach opening 40 km wide drew 19 km wide at 70° N, its arms short of the
+ * operator's points.
+ *
+ * An end vertex moves perpendicular to the bearing its segment has *at that vertex*
+ * (the final bearing at the far end), which is what lands an arm exactly on a point
+ * placed across the end of a geodesic axis. An interior vertex is mitered the way
+ * `lineOffset` did it: the two offset edges meet at `offset / cos(half the turn)` along
+ * the bisector of their normals. A segment that doubles straight back has no miter and
+ * takes the outgoing segment's normal, as `lineOffset` did.
+ */
+export function computeParallelLineString(coords: Coordinate[], offsetMeters: number): Position[] {
+    const pts = coords.filter((c, i, arr) => {
         if (i === 0) return true;
         // @ts-ignore
         const prev = arr[i - 1];
         return c[0] !== prev[0] || c[1] !== prev[1];
+    }) as Position[];
+    // Same contract as turf.lineString: a line needs two distinct positions.
+    if (pts.length < 2) turf.lineString(pts);
+
+    const rad = (d: number) => (d * Math.PI) / 180;
+    // Unit vector of a bearing in a local east/north frame.
+    const dir = (b: number): [number, number] => [Math.sin(rad(b)), Math.cos(rad(b))];
+
+    return pts.map((cur, i) => {
+        // Bearing of travel arriving at, and leaving, this vertex.
+        const inBearing = i > 0 ? turf.bearing(turf.point(cur), turf.point(pts[i - 1])) + 180 : undefined;
+        const outBearing = i < pts.length - 1 ? turf.bearing(turf.point(cur), turf.point(pts[i + 1])) : undefined;
+
+        let east: number;
+        let north: number;
+        if (inBearing === undefined || outBearing === undefined) {
+            [east, north] = dir((inBearing ?? outBearing)! + 90);
+        } else {
+            const [ax, ay] = dir(inBearing + 90);
+            const [bx, by] = dir(outBearing + 90);
+            const denom = 1 + ax * bx + ay * by;
+            if (denom < 1e-12) {
+                [east, north] = [bx, by];
+            } else {
+                // Intersection of the two offset edges: (n1 + n2) / (1 + n1·n2), length 1/cos(half).
+                [east, north] = [(ax + bx) / denom, (ay + by) / denom];
+            }
+        }
+
+        const distance = offsetMeters * Math.hypot(east, north);
+        if (distance === 0) return cur.slice(0, 2);
+        const bearing = (Math.atan2(east * Math.sign(offsetMeters), north * Math.sign(offsetMeters)) * 180) / Math.PI;
+        const [lon, lat] = turf.destination(turf.point(cur), Math.abs(distance), bearing, {units: 'meters'}).geometry
+            .coordinates as Position;
+
+        // Keep the longitude continuous with its source vertex across the antimeridian, and
+        // the latitude on the globe.
+        const wrapped = lon + 360 * Math.round((cur[0] - lon) / 360);
+        return [wrapped, Math.max(-90, Math.min(90, lat))];
     });
-    const line: Feature<LineString> = turf.lineString(cleanedCoords);
-
-    // Use Turf's lineOffset to compute the parallel line
-    const offsetLine = turf.lineOffset(line, offsetPixels, {units: 'meters'});
-
-    return offsetLine.geometry.coordinates as Position[];
 }
 
 export function reflectAcrossYAxis<T extends turf.AllGeoJSON>(geojson: T, pivotLon: number): T {
@@ -276,12 +351,12 @@ export function computeOuterTangents(
         c1.some(isNaN) ||
         c2.some(isNaN)
     ) {
-        console.warn('Invalid center coordinates:', {c1, c2});
+        // No tangents between centers that are not points; the caller draws none.
         return [];
     }
 
     if (radiusMeters <= 0) {
-        console.warn('Invalid radius:', radiusMeters);
+        // A collapsed circle has no tangents; the caller draws none.
         return [];
     }
 
@@ -311,7 +386,7 @@ export function computeOuterTangents(
         p1a.some(isNaN) || p2a.some(isNaN) ||
         p1b.some(isNaN) || p2b.some(isNaN)
     ) {
-        console.warn('Invalid tangent coordinates computed');
+        // The tangents did not resolve to coordinates; the caller draws none.
         return [];
     }
 

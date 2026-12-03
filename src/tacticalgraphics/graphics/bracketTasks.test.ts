@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The bracket mission tasks state a height and a length, separately
  *
@@ -94,7 +95,7 @@ describe('the bracket mission tasks read three placed points', () => {
         expect(drawsTipFirst(name)).toBe(false);
     });
 
-    it.each(FOUR)('takes its height from points 1 and 2 alone — %s', name => {
+    it.each(FOUR)('takes its height from points 1 and 2 alone — %s', _name => {
         /*
          * Holding the length still and doubling the distance between points 1 and 2 doubles
          * the symbol's own width across the axis, and leaves the length alone.
@@ -106,7 +107,7 @@ describe('the bracket mission tasks read three placed points', () => {
         expect(metres(tall.axis[0], tall.axis[1])).toBeCloseTo(metres(short.axis[0], short.axis[1]), -2);
     });
 
-    it.each(FOUR)('takes its length from point 3 alone — %s', name => {
+    it.each(FOUR)('takes its length from point 3 alone — %s', _name => {
         const near = frontEdgeFromAnchors(anchors(60_000, 50_000))!;
         const far = frontEdgeFromAnchors(anchors(60_000, 150_000))!;
         expect(metres(far.axis[0], far.axis[1]) / metres(near.axis[0], near.axis[1])).toBeCloseTo(3, 1);

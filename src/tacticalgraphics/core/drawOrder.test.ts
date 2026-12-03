@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Point 1 is the arrowhead
  *

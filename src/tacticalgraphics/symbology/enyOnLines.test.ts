@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A hostile line control measure says ENY at both ends
  *

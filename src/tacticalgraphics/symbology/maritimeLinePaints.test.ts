@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # APP-06 §8.11 — the maritime control lines
  *

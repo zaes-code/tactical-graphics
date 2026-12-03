@@ -22,11 +22,11 @@ export class OverheadWire extends TacticalGraphicsBase {
     name: string = TacticalGraphicName.OverheadWire;
     type: string = 'LineString';
 
-    generateGraphics(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<LineString> {
+    generateGraphics(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<LineString> {
         return this.asLineStringFeature(base.geometry.coordinates);
     }
 
-    generateHandles(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
+    generateHandles(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
         return this.asMultiPointFeature(base.geometry.coordinates);
     }
 
@@ -38,7 +38,7 @@ export class OverheadWire extends TacticalGraphicsBase {
      * layer is handed for decoration, and repeating the base's own coordinates costs
      * nothing.
      */
-    generateLabels(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
         return this.asMultiPointFeature(base.geometry.coordinates);
     }
 }

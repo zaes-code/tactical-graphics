@@ -124,7 +124,6 @@ const ENVELOPMENT_REAR_HANDLE = 2;
  */
 const ARC_GAP_MISSION_TASKS: readonly TacticalGraphicName[] = [
     TacticalGraphicName.AreaDefense,
-    TacticalGraphicName.Contain,
     TacticalGraphicName.Control,
     TacticalGraphicName.CordonAndKnock,
     TacticalGraphicName.CordonAndSearch,
@@ -878,35 +877,6 @@ export class MissionTaskGraphicBase implements MissionTaskGraphic {
         this.updateGeom({size: frame.size});
     }
 }
-
-/**
- * Contain — the one arc mission task APP-06 builds from the arc's two ends.
- *
- * Its six siblings are "point 1 defines the centre point... point 2 defines the start
- * point and radius", which is the centre-and-edge pair this library already drew. This
- * one names the ends of the semicircle's opening, and those sit a quarter turn either
- * side of the aim — so the generic anchor pair is used, rotated by that quarter turn.
- * @see Contain in the core library, and OPENING_QUARTER_TURN there.
- */
-export class ContainGraphicBase extends MissionTaskGraphicBase {
-    /** @see Contain — the arc spans 90 to 270 degrees about the center. */
-    private static readonly OPENING_QUARTER_TURN = 90;
-
-    protected anchorPoints(): Position[] {
-        return drawnAnchors(this.name, {center: toLonLat(this.center) as Position, size: this.size, rotation: this.rotation})
-            ?? [];
-    }
-
-    protected adoptAnchors(coords: Position[]): boolean {
-        const frame = frameFromAnchors(coords);
-        if (!frame) return false;
-        this.center = fromLonLat(frame.center as Coordinate);
-        this.rotation = (frame.angle * 180) / Math.PI + ContainGraphicBase.OPENING_QUARTER_TURN;
-        this.updateGeom({size: frame.size});
-        return true;
-    }
-}
-
 
 export class CircularAreaGraphicBase extends MissionTaskGraphicBase {
     graphicLabels: GraphicLabels = {designation: ''};

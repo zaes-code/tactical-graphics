@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Envelopment's "E", in the gap its run cuts for it
  *

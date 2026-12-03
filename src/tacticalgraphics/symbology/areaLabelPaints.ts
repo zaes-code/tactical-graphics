@@ -26,16 +26,15 @@ import type {Paint, PaintContext, PaintFeature, ProjectedPosition} from '../core
 import {HALO_WIDTH, configuredLabelScale, fontStyle, getLabelHaloColor} from '../core/symbology';
 import { TacticalGraphicName, getLabel} from '../core/type';
 import {uprightRotation} from './decorations';
-import {amplifierText, asAmplifier, showsEny, formatDesignationWithCountry, getFullLabel, labelColorOf, legibleDesignation} from './paintFunctions';
+import {amplifierText, showsEny, formatDesignationWithCountry, getFullLabel, labelColorOf, legibleDesignation} from './paintFunctions';
 import {ringCenter, ringCrossingPoint} from './boundaryBreakPaints';
 import {capLabelToGraphic, fitLabelScale, labelGapPx} from './labelFit';
 import {BASE_FONT_SIZE_PX, MIN_LEGIBLE_TEXT_PX} from '../core/config';
 import {insetView} from './viewFollow';
+import {formatDateRange} from './dateRange';
+import {resolveStandard} from '../core/standards';
 
 type AreaLabelPaint = (feature: PaintFeature, context: PaintContext) => Paint[];
-
-/** How far below the designation the date-time group hangs, in screen pixels. */
-const DEFAULT_DATE_OFFSET_PX = 18;
 
 /** Where an area's label anchor is — the label feature is a bare point. */
 function anchorOf(feature: PaintFeature): ProjectedPosition | undefined {
@@ -190,9 +189,9 @@ function designationStack(
 }
 
 /**
- * The date-time group as one string.
+ * The date-time group as one string, broken after the hyphen where the graphic stacks it.
  *
- * Both ends joined with a hyphen; a lone end renders on its own. An incomplete
+ * `W -` over `W1`; a lone end renders on its own. @see formatDateRange An incomplete
  * range is shown rather than suppressed here — unlike the *line* graphics, where a
  * half-filled range reads as an error. The area plates in FM 1-02.2 show a single
  * "W" as often as a "W - W1" pair.
@@ -202,8 +201,7 @@ export function areaDateLabel(feature: PaintFeature): string {
     // every stack that joins this in — the empty-string filter does the rest.
     const start = amplifierText(feature, (feature.properties.startDate ?? '').trim());
     const end = amplifierText(feature, (feature.properties.endDate ?? '').trim());
-    if (start && end) return `${start} - ${end}`;
-    return start || end || '';
+    return formatDateRange(start, end);
 }
 
 /** Screen-pixel clearance between the shape's lower edge and the literal under it. */
@@ -326,12 +324,6 @@ export const STACKED_AREA_LITERALS: Partial<Record<TacticalGraphicName, {lines: 
     [TacticalGraphicName.UnexplodedExplosiveOrdnanceArea]: {lines: [], withDesignation: false},
 };
 
-/** The areas whose plate breaks `W - W1` after the hyphen. @see areaDefaultLabelPaint */
-const STACKED_DATE_AREAS: ReadonlySet<TacticalGraphicName> = new Set([
-    TacticalGraphicName.ArtilleryManeuverArea,
-    TacticalGraphicName.ArtilleryReservedArea,
-]);
-
 /**
  * The default: designation over date-time group, centered on the anchor.
  *
@@ -397,7 +389,7 @@ export function areaLabelStackPaint(
             ...(options.literalLines ?? []),
             designation,
             ...(options.after ?? []),
-            areaDateLabel(feature),
+            ...areaDateLabel(feature).split('\n'),
         ].filter(line => line.length > 0);
 
         // A stacked literal is not a prefix of the designation line, so that line has none.
@@ -432,14 +424,14 @@ export function actionAreaLabelPaint(
         if (!at) return [];
 
         const designation = (feature.properties.designation ?? '').trim();
-        const literal = getLabel(name);
+        const literal = actionAreaLiteral(name);
         const titled = literal && designation ? `${literal} - ${designation}` : literal || designation;
         const info = options.withAdditionalInfo
             ? amplifierText(feature, (feature.properties.additionalInfo ?? '').trim())
             : '';
         const first = [info, titled].filter(Boolean).join('  ');
 
-        const lines = [first, areaDateLabel(feature)].filter(line => line.length > 0);
+        const lines = [first, ...areaDateLabel(feature).split('\n')].filter(line => line.length > 0);
         // Field H leads the line on the generic area, so only a line that starts with the
         // literal can shrink to it.
         const prefix = first.startsWith(literal) ? literal : '';
@@ -449,6 +441,15 @@ export function actionAreaLabelPaint(
         const fitted = lines.length ? stack(feature, context, at, lines, scale).text?.scale ?? scale : scale;
         return paints.concat(hostileFlankMarks(feature, context, nameScaleOf(paints, fitted)));
     };
+}
+
+/**
+ * The literal an action area prints. 150503 is SGAA in APP-6(E) and in 2525E's title, but 2525E's
+ * Template and Example both print SGSA, so its version draws what its plate shows (R-025).
+ */
+function actionAreaLiteral(name: TacticalGraphicName): string {
+    if (name === TacticalGraphicName.SubmarineGeneratedActionArea && resolveStandard(name) === 'MIL-STD-2525E') return 'SGSA';
+    return getLabel(name);
 }
 
 /** The scale the area's name was drawn at: the first text in its paints, or `fallback`. */
@@ -512,7 +513,7 @@ export function humanTerrainLabelPaint(): AreaLabelPaint {
         const lines = [
             getLabel(TacticalGraphicName.HumanTerrain),
             amplifierText(feature, (feature.properties.additionalInfo ?? '').trim()),
-            areaDateLabel(feature),
+            ...areaDateLabel(feature).split('\n'),
         ].filter(line => line.length > 0);
 
         return lines.length ? [stack(feature, context, at, lines, scaleOf(feature, context))] : [];
@@ -584,14 +585,8 @@ export function zoneLabelPaint(name: TacticalGraphicName, irregular: boolean): A
         paints.push({
             geometry: {type: 'Point', coordinates: dtgAnchor},
             text: {
-                /*
-                 * **One line, `dtg1 - dtg2`.** These used to break after the hyphen while
-                 * the PsyOps zones beside them — the same block, from this function's own
-                 * other half — wrote theirs across. Nothing in the plate asks for the
-                 * break; it was two implementations of one layout disagreeing, which is
-                 * also why the anchor below is now shared.
-                 */
-                text: [dtg1, dtg2].filter(s => s.length > 0).join(' - '),
+                // `W -` over `W1`. @see formatDateRange
+                text: formatDateRange(dtg1, dtg2),
                 kind: 'amplifier',
                 font: fontStyle,
                 fill: labelColorOf(feature),
@@ -630,7 +625,7 @@ export function outsideCornerDatePaint(irregular = false): AreaLabelPaint {
         return [{
             geometry: {type: 'Point', coordinates: at},
             text: {
-                text: [dtg1, dtg2].filter(line => line.length > 0).join(' - '),
+                text: formatDateRange(dtg1, dtg2),
                 kind: 'amplifier',
                 font: fontStyle,
                 fill: labelColorOf(feature),
@@ -760,7 +755,7 @@ export function positionAreaArtilleryLabelPaint(name: TacticalGraphicName): Area
 
         const at = anchorOf(feature);
         const designation = getFullLabel(name, feature.properties.designation ?? '').trim();
-        const lines = [designation, areaDateLabel(feature)].filter(line => line.length > 0);
+        const lines = [designation, ...areaDateLabel(feature).split('\n')].filter(line => line.length > 0);
         if (at) paints.push(...designationStack(feature, context, at, lines, scale, designation, getLabel(name)));
 
         return paints;
@@ -788,18 +783,13 @@ export function groupOrSeriesOfTargetsLabelPaint(name: TacticalGraphicName): Are
 }
 
 /**
- * The fallback area label: designation, with the date-time group **18 screen
- * pixels below it**, as two separate marks.
+ * The fallback area label: designation over the date-time group, as **one block centred on
+ * the anchor**, so the lines space with the font and the block sits in the middle of the shape
+ * at every zoom.
  *
- * What every area graphic without a bespoke layout gets — the largest group by
- * count. Ported faithfully rather than improved: the rest of this module joins its
- * lines with `
-` precisely because a fixed pixel offset between separately
- * anchored lines collides once the label scale grows past it, and this one has
- * that flaw. Changing it here would change what OpenLayers draws for ~59 graphics,
- * which is not what a port is for.
- *
- * Worth fixing on its own merits, as its own change, with its own before/after.
+ * What every area graphic without a bespoke layout gets, the largest group by count. It used
+ * to be two marks, the date hung a fixed 18 px under a centred name, which put the block's
+ * middle below the shape's and let the two collide once the label grew.
  */
 export function areaDefaultLabelPaint(
     name: TacticalGraphicName,
@@ -832,43 +822,26 @@ export function areaDefaultLabelPaint(
         const designation = feature.properties.designation ?? '';
         const text = withLiteral ? getFullLabel(name, designation) : designation.trim();
         const date = areaDateLabel(feature);
-        // APP-06 242400 / 242500 stack the pair, `W -` over `W1`, and every Example prints it
-        // on two lines: one centred block, so the lines space with the font.
-        if (STACKED_DATE_AREAS.has(name)) {
-            const lines = [text, ...date.replace(' - ', ' -\n').split('\n')].filter(line => line.length > 0);
-            const stacked = designationStack(feature, context, at, lines, scale, text, withLiteral ? getLabel(name) : '');
-            if (!withHostileFlanks) return stacked;
-            const fitted = lines.length ? stack(feature, context, at, lines, scale).text?.scale ?? scale : scale;
-            return stacked.concat(hostileFlankMarks(feature, context, nameScaleOf(stacked, fitted)));
-        }
+        const lines = [text, ...date.split('\n')].filter(line => line.length > 0);
+        const stacked = designationStack(feature, context, at, lines, scale, text, withLiteral ? getLabel(name) : '');
+        if (!withHostileFlanks) return stacked;
+        const fitted = lines.length ? stack(feature, context, at, lines, scale).text?.scale ?? scale : scale;
+        return stacked.concat(hostileFlankMarks(feature, context, nameScaleOf(stacked, fitted)));
+    };
+}
 
-        // The two marks are separately anchored, so they are capped as **one block**: the
-        // date hangs `DEFAULT_DATE_OFFSET_PX` below the designation, and fitting each alone
-        // would let the pair together leave a shape that neither leaves by itself.
-        const fitted = fitLabelScale(
-            feature, context, at, [text, date], fontStyle, scale, DEFAULT_DATE_OFFSET_PX / 2,
-        );
-        // Under the legibility floor the name goes and the prefix stays, at its own size; the
-        // date shares the fitted scale and the floor takes it. @see shrunkDesignation
-        const kept = withLiteral ? shrunkDesignation(feature, context, text, getLabel(name), fitted) : undefined;
-
-        const mark = (label: string, offsetYPx: number, markScale = fitted): Paint => ({
-            geometry: {type: 'Point', coordinates: at},
-            text: {
-                text: label,
-                font: fontStyle,
-                fill: labelColorOf(feature),
-                halo: {color: getLabelHaloColor(), widthPx: HALO_WIDTH},
-                offsetYPx,
-                scale: markScale,
-            },
-        });
-
-        // Both marks are emitted even when empty, matching the original: an empty
-        // `text` renders nothing, and keeping the shape identical keeps the mark
-        // count comparable between the two renderers.
-        const flanks = withHostileFlanks ? hostileFlankMarks(feature, context, kept?.text ? kept.scale : fitted) : [];
-        const designationMark = kept ? mark(kept.text, 0, kept.scale) : mark(text, 0);
-        return [designationMark, asAmplifier(mark(date, DEFAULT_DATE_OFFSET_PX)), ...flanks];
+/**
+ * Base camp and guerrilla base (120500, 120600): the literal and T, field H under it, then
+ * W - W1, and `ENY` on the west and east of the outline when hostile (MIL-STD-2525E pp468-469).
+ * APP-6(E) and FM 1-02.2 box T alone; the standards order has already taken H and the dates out
+ * of the bag under them, so the same paint draws their version. Field B is drawn with the outline.
+ * @see baseOutlinePaint
+ */
+export function baseLabelPaint(name: TacticalGraphicName): AreaLabelPaint {
+    return (feature, context) => {
+        const info = amplifierText(feature, (feature.properties.additionalInfo ?? '').trim());
+        const block = areaLabelStackPaint(name, {after: info ? [info] : []})(feature, context);
+        const nameScale = block.find(p => p.text)?.text?.scale ?? scaleOf(feature, context);
+        return [...block, ...hostileFlankMarks(feature, context, nameScale)];
     };
 }

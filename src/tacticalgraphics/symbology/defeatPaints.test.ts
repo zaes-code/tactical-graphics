@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * APP-06 344300 defeat — four solid arrows converging on a `D`.
  *

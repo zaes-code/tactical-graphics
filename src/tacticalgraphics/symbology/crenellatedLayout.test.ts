@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Obstacle teeth are whole, and centred on their own segment
  *

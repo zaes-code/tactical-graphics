@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Labels that follow the view: a label whose place on the symbol is off screen moves onto
  * the visible part of its line, and nothing changes when the context carries no view.

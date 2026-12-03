@@ -226,7 +226,10 @@ describe('advance to contact is drawn, not dropped', () => {
      * across it with the head's wings at about +/-0.83.
      */
     const inArrowFrame = (geometry: typeof ROUTE) => {
-        const lines = members(geometry);
+        // Ground meters, near enough at this scale: a degree of longitude is cos(latitude)
+        // of a degree of latitude, and a frame built on raw degrees skews any diagonal head.
+        const k = Math.cos((geometry.coordinates[0][1] * Math.PI) / 180);
+        const lines = members(geometry).map(line => line.map(([lon, lat]) => [lon * k, lat]));
         const head = lines[1];
         const [, leftWing, tip, rightWing] = head;
         const mid = [(leftWing[0] + rightWing[0]) / 2, (leftWing[1] + rightWing[1]) / 2];

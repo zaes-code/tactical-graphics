@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Which graphics a `width` actually changes, measured rather than listed
  *

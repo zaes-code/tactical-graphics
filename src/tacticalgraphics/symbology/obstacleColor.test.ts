@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Obstacles draw green, and green beats affiliation
  *

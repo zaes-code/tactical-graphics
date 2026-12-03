@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A rectangle is drawn level, and its anchor points set the length alone
  *

@@ -145,7 +145,7 @@ export class Block implements LineGraphic {
         );
         if (!tacticalGraphic) return;
 
-        let {graphic, handles, labels} = tacticalGraphic;
+        let {graphic, handles} = tacticalGraphic;
 
         this.graphic.setGeometry(graphic);
         let handleCoords = (handles as MultiPoint).getCoordinates();

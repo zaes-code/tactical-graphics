@@ -27,7 +27,9 @@ import {
     TacticalGraphicHostility,
     TacticalGraphicsConfigOptions,
     DEFAULT_PALETTE,
+    DEFAULT_STANDARDS,
 } from '@zaes/tactical-graphics';
+import type {SymbologyStandard} from '@zaes/tactical-graphics';
 import {
     getDefaultLineColor,
     getDoctrinalHostilityColor,
@@ -77,6 +79,77 @@ interface SettingsModalProps {
 }
 
 const rowSx = {display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2};
+
+const sameOrder = (a: readonly SymbologyStandard[], b: readonly SymbologyStandard[]) => a.length === b.length && a.every((s, i) => s === b[i]);
+
+/** What each standard is, for the row under its name. */
+const STANDARD_HINT: Record<SymbologyStandard, string> = {
+    'MIL-STD-2525E': 'US DoD, Change 1 (2025)',
+    'FM 1-02.2': 'US Army doctrine',
+    'APP-6(E)': 'NATO',
+};
+
+const PRESETS: {label: string; order: readonly SymbologyStandard[]}[] = [
+    {label: 'US default', order: DEFAULT_STANDARDS},
+    {label: 'NATO first', order: ['APP-6(E)', 'MIL-STD-2525E', 'FM 1-02.2']},
+];
+
+/**
+ * The standards order, as a list to reorder. Each graphic is drawn as the first standard here that
+ * defines it, so the list decides which version a graphic shows where the standards differ, and the
+ * graphics list on the left tags each graphic with the one it is drawn as.
+ */
+function StandardsOrderSetting({order, onChange}: {order: readonly SymbologyStandard[]; onChange: (order: SymbologyStandard[]) => void}) {
+    const move = (from: number, to: number) => {
+        const next = [...order];
+        const [item] = next.splice(from, 1);
+        next.splice(to, 0, item);
+        onChange(next);
+    };
+    return (
+        <Box data-testid="standards-order">
+            <Typography sx={{...hintSx, mt: -1}}>
+                Where the standards draw a graphic differently, the first one here that defines it is used.
+            </Typography>
+            {order.map((standard, i) => (
+                <Box key={standard} sx={{...rowSx, py: 0.25}}>
+                    <Box sx={{display: 'flex', alignItems: 'baseline', gap: 1, minWidth: 0}}>
+                        <Typography sx={{fontSize: '0.7rem', color: 'text.disabled', width: 12}}>{i + 1}</Typography>
+                        <Box>
+                            <Typography sx={{fontSize: '0.8rem'}}>{standard}</Typography>
+                            <Typography sx={{...hintSx, mt: 0}}>{STANDARD_HINT[standard]}</Typography>
+                        </Box>
+                    </Box>
+                    <Box sx={{display: 'flex', flex: 'none'}}>
+                        <IconButton size="small" aria-label={`Move ${standard} up`} disabled={i === 0} onClick={() => move(i, i - 1)}>
+                            <KeyboardArrowUpIcon sx={{fontSize: 16}}/>
+                        </IconButton>
+                        <IconButton size="small" aria-label={`Move ${standard} down`} disabled={i === order.length - 1} onClick={() => move(i, i + 1)}>
+                            <KeyboardArrowDownIcon sx={{fontSize: 16}}/>
+                        </IconButton>
+                    </Box>
+                </Box>
+            ))}
+            <Box sx={{display: 'flex', gap: 1, mt: 0.5}}>
+                {PRESETS.map(p => (
+                    <Typography
+                        key={p.label}
+                        component="button"
+                        type="button"
+                        onClick={() => onChange([...p.order])}
+                        disabled={sameOrder(order, p.order)}
+                        sx={{
+                            fontSize: '0.7rem', background: 'none', border: 1, borderColor: 'divider', borderRadius: 1, px: 1, py: 0.25,
+                            color: sameOrder(order, p.order) ? 'text.disabled' : 'primary.main', cursor: sameOrder(order, p.order) ? 'default' : 'pointer',
+                        }}
+                    >
+                        {p.label}
+                    </Typography>
+                ))}
+            </Box>
+        </Box>
+    );
+}
 
 const labelSx = {fontSize: '0.8rem', color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.06em'} as const;
 const hintSx = {fontSize: '0.7rem', color: 'text.disabled', mt: 0.25} as const;
@@ -326,6 +399,13 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
             </Box>
 
             <Divider/>
+            <Typography sx={sectionSx}>Standards</Typography>
+            <StandardsOrderSetting
+                order={settings.standards ?? DEFAULT_STANDARDS}
+                onChange={order => onChange({standards: sameOrder(order, DEFAULT_STANDARDS) ? undefined : order})}
+            />
+
+            <Divider/>
             <Typography sx={sectionSx}>Sizing</Typography>
 
             <NumberSetting
@@ -395,6 +475,12 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                 hint="APP-06 8.1.4: the word as well as the color, for monochrome use"
                 checked={settings.enemyLabels !== false}
                 onChange={enemyLabels => onChange({enemyLabels})}
+            />
+            <ToggleSetting
+                label="Corridor Control Points"
+                hint="The ACP circles on air corridors; the standards draw them only as explanation"
+                checked={settings.corridorControlPoints !== false}
+                onChange={corridorControlPoints => onChange({corridorControlPoints})}
             />
 
             <Divider/>

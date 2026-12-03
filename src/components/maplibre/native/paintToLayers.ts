@@ -1,7 +1,7 @@
 import {HALO_WIDTH} from '@zaes/tactical-graphics';
 import type {Feature, FeatureCollection, Geometry} from 'geojson';
 import type {ExpressionSpecification, LayerSpecification} from 'maplibre-gl';
-import {hatchTileSegments, mapPaintGeometry, type HatchSpec, type Paint, type ProjectedGeometry, type ProjectedPosition, type StrokeSpec} from '@zaes/tactical-graphics';
+import {hatchTileSegments, mapPaintGeometry, type HatchSpec, type Paint, type ProjectedGeometry, type StrokeSpec} from '@zaes/tactical-graphics';
 import {toLonLat} from '../projection';
 
 /**
@@ -44,24 +44,6 @@ import {toLonLat} from '../projection';
  * changes. That is not a styling difference, it is a different rendering model —
  * and it is the cost `NativeLayerRenderer` exists to measure.
  */
-
-/**
- * The editor's own marks: drag handles and the vertices of a drawing in progress.
- *
- * Deliberately not part of a graphic's paint list. A handle is editor chrome — it
- * says "you can drag this" — so it is not symbology, it must not take the
- * affiliation color, and it has to sit above every graphic rather than in draw
- * order among them. @see createHandleFeature, which makes the same argument on the
- * OpenLayers side.
- */
-export interface EditorMarks {
-    /** Draggable handles, in projected meters. */
-    handles: ProjectedPosition[];
-    /** Handles that show but refuse a drag — the inert center dot. */
-    inertHandles: ProjectedPosition[];
-    /** The line being drawn, if a draw is in progress. */
-    sketch?: ProjectedPosition[];
-}
 
 /** A paint's marks, split by which MapLibre layer type can draw them. */
 export interface LayerBuckets {
@@ -612,32 +594,6 @@ export function turnedSymbolLayer(id: string, source: string, fontStack: FontSta
             'text-pitch-alignment': 'viewport',
         },
     } as unknown as LayerSpecification;
-}
-
-/**
- * Folds per-graphic buckets into one set, preserving dash-key grouping.
- *
- * Bucketing per graphic is what lets each feature carry its owner's id; merging
- * afterwards is what keeps the layer count fixed. Doing it the other way round —
- * one layer per graphic — would put 200-plus layers in the style, and MapLibre
- * pays per layer on every frame.
- */
-export function mergeBuckets(all: LayerBuckets[]): LayerBuckets {
-    const merged = emptyBuckets(all[0]?.hatchGrowth);
-
-    for (const bucket of all) {
-        for (const [key, list] of Array.from(bucket.lines)) {
-            const existing = merged.lines.get(key);
-            if (existing) existing.push(...list);
-            else merged.lines.set(key, list.slice());
-        }
-        merged.fills.push(...bucket.fills);
-        merged.circles.push(...bucket.circles);
-        merged.symbols.push(...bucket.symbols);
-        for (const [id, image] of Array.from(bucket.hatches)) merged.hatches.set(id, image);
-    }
-
-    return merged;
 }
 
 /**

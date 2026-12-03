@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The two lines that stand a glyph on each anchor point
  *

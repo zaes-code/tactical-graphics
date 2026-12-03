@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Where a new base vertex may not go
  *

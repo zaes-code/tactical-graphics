@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The hatch tile, and why its geometry is stated here
  *

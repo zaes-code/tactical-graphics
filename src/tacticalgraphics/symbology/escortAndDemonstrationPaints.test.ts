@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Escort and demonstration
  *

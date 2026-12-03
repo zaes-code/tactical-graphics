@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A ring broken for its labels draws the same outline with far fewer points
  *

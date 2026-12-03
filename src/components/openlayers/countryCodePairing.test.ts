@@ -18,8 +18,14 @@
  * @see GraphicFieldSet.countryCodes, boundaryPaint, engineerWorkLinePaint
  */
 
-import {TacticalGraphicName, listTacticalGraphicNames} from '@zaes/tactical-graphics';
+import {TacticalGraphicName, configureTacticalGraphics, listTacticalGraphicNames, resetTacticalGraphicsConfig} from '@zaes/tactical-graphics';
 import {getGraphicFields} from './graphicFieldRegistry';
+
+// The pairing is checked on APP-6(E)'s versions, which box the most country codes: under the default
+// order MIL-STD-2525E leaves the code off the fire-support lines and areas, so there would be fewer
+// graphics here to check. Which standard offers a code is standardsOrder.test.ts's question.
+configureTacticalGraphics({standards: ['APP-6(E)']});
+afterAll(() => resetTacticalGraphicsConfig());
 
 const names = listTacticalGraphicNames().filter((n): n is TacticalGraphicName => n in TacticalGraphicName);
 

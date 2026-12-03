@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A line's two end labels never print over each other
  *
@@ -35,7 +36,7 @@ describe('end labels on a line', () => {
     it('become one name and one date range at the middle once the ends would meet', () => {
         const all = texts(paint(line(260), context));
         expect(all.filter(t => t.text.startsWith('FSCL'))).toHaveLength(1);
-        expect(all.filter(t => t.text.includes(' - '))).toHaveLength(1);
+        expect(all.filter(t => t.text.includes(' -'))).toHaveLength(1);
         for (const t of all) expect(t.at[0]).toBeCloseTo(130, 6);
     });
 });

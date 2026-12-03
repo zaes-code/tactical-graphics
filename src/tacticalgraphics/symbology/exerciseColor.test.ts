@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A stated Unknown draws yellow; an unset one stays black
  *

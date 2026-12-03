@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A graphic placed across the antimeridian draws where it was placed
  *

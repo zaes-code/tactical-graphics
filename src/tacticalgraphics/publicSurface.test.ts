@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Every symbol the changelog announces is reachable from the barrel
  *

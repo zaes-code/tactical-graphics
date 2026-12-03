@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # APP-06 330100 / 330200 — the convoys
  *

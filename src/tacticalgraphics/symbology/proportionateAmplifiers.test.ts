@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Amplifiers follow the main label, and text in a break closes with it
  *

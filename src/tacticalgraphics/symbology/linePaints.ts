@@ -64,6 +64,8 @@ const ARROW_ENY_GAP_PX = 36;
 const ARROW_TEXT_BREAK_PAD_PX = 4;
 /** How far below the line the date-time group sits, before the label scale is applied. */
 const ARROW_DTG_OFFSET_PX = 20;
+/** How far below the first the second line of a stacked date pair sits, before the label scale is applied. */
+const ARROW_DTG_LINE_PX = BASE_FONT_SIZE_PX * 1.2;
 
 /**
  * The four direction-of-attack arrows: main, supporting, aviation, and the main
@@ -89,6 +91,80 @@ const ARROW_DTG_OFFSET_PX = 20;
  * the shaft is cut from just ahead of the designation to just behind `ENY`.
  */
 export function directionArrowPaint(name: TacticalGraphicName): LinePaint {
+    const paint = directionArrowPaintWithShaft(name);
+    if (name !== TacticalGraphicName.AviationDirectionOfAttack) return paint;
+    return (feature, context) => {
+        const paints = paint(feature, context);
+        const rings = feature.geometry.type === 'MultiLineString' ? feature.geometry.coordinates.slice(2, 4) : [];
+        if (paints.length > 0 && rings.length === 2 && rings.every(ring => ring.length >= 3)) {
+            paints[0] = {...paints[0], geometry: shaftOutsideBowtie(paints[0].geometry, rings[0], rings[1])};
+        }
+        return paints;
+    };
+}
+
+/**
+ * The shaft with the stretch through 140601's bow-tie taken out. Both Templates draw the bow-tie
+ * hollow with the line meeting it at the two bases and not running on between them, so a shaft
+ * drawn through would show inside both triangles. Each ring starts with its base, `[top, bottom,
+ * apex]`, so the span to drop runs from the middle of one base to the middle of the other.
+ */
+export function shaftOutsideBowtie(geometry: Paint['geometry'], left: ProjectedPosition[], right: ProjectedPosition[]): Paint['geometry'] {
+    const runs: ProjectedPosition[][] =
+        geometry.type === 'LineString' ? [geometry.coordinates] : geometry.type === 'MultiLineString' ? geometry.coordinates : [];
+    if (runs.length === 0) return geometry;
+    const a: ProjectedPosition = [(left[0][0] + left[1][0]) / 2, (left[0][1] + left[1][1]) / 2];
+    const b: ProjectedPosition = [(right[0][0] + right[1][0]) / 2, (right[0][1] + right[1][1]) / 2];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length === 0) return geometry;
+    const ux = (b[0] - a[0]) / length;
+    const uy = (b[1] - a[1]) / length;
+    // Off the axis by more than this, a point is not on the bow-tie's stretch of the shaft.
+    const tolerance = length * 1e-3;
+    const along = (p: ProjectedPosition) => ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / length;
+    const across = (p: ProjectedPosition) => Math.abs((p[0] - a[0]) * uy - (p[1] - a[1]) * ux);
+    // A stretch is hidden when it runs along the axis inside the span; one that only crosses it is not.
+    const hidden = (from: ProjectedPosition, to: ProjectedPosition) => {
+        const middle = along([(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+        return across(from) <= tolerance && across(to) <= tolerance && middle > 1e-9 && middle < 1 - 1e-9;
+    };
+
+    const out: ProjectedPosition[][] = [];
+    for (const run of runs) {
+        let current: ProjectedPosition[] = [];
+        const close = () => {
+            if (current.length > 1) out.push(current);
+            current = [];
+        };
+        for (let i = 0; i < run.length - 1; i++) {
+            const p = run[i];
+            const q = run[i + 1];
+            // Split the segment where it crosses either end of the span, then keep what is outside.
+            const tp = along(p);
+            const tq = along(q);
+            const cuts = [0, 1]
+                .filter(t => (tp - t) * (tq - t) < 0)
+                .map(t => (t - tp) / (tq - tp))
+                .sort((x, y) => x - y);
+            const stops = [0, ...cuts, 1];
+            for (let k = 0; k < stops.length - 1; k++) {
+                const lerp = (f: number): ProjectedPosition => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+                const from = lerp(stops[k]);
+                const to = lerp(stops[k + 1]);
+                if (hidden(from, to)) {
+                    close();
+                    continue;
+                }
+                if (current.length === 0) current.push(from);
+                current.push(to);
+            }
+        }
+        close();
+    }
+    return out.length === 1 ? {type: 'LineString', coordinates: out[0]} : {type: 'MultiLineString', coordinates: out};
+}
+
+function directionArrowPaintWithShaft(name: TacticalGraphicName): LinePaint {
     return (feature, context) => {
         if (feature.geometry.type !== 'MultiLineString') return [];
         const allCoords = feature.geometry.coordinates;
@@ -108,12 +184,9 @@ export function directionArrowPaint(name: TacticalGraphicName): LinePaint {
             paints.push(...strokeParts(name, allCoords.slice(1), {color, widthPx: LINE_WIDTH()}, 1));
         }
 
-        // The aviation bow-tie: two closed rings appended at indices 2 and 3 by
-        // `AviationDirectionOfAttack.generateGraphics`, filled rather than outlined.
-        if (name === TacticalGraphicName.AviationDirectionOfAttack && allCoords.length >= 4) {
-            paints.push({geometry: {type: 'Polygon', coordinates: [allCoords[2]]}, fill: {color}});
-            paints.push({geometry: {type: 'Polygon', coordinates: [allCoords[3]]}, fill: {color}});
-        }
+        // The aviation bow-tie (the two closed rings at indices 2 and 3) is outlined, not filled:
+        // both Templates draw it hollow (MIL-STD-2525E p492, APP-6(E) p478), and so does 2525E's
+        // Example. Only APP-6(E)'s Examples fill it, and an Example does not override its Template.
 
         if (baseCoords.length < 2 || !arrowCoords || arrowCoords.length < 3) return paints;
 
@@ -216,19 +289,24 @@ export function directionArrowPaint(name: TacticalGraphicName): LinePaint {
         }
 
         if (dateText) {
-            const at = offsetBelow(anchor, p1, p2, context.resolution, ARROW_DTG_OFFSET_PX * scale);
-            const straight = asAmplifier(label(feature, at, dateText, scale, {rotation, align, baseline: 'top'}));
-            // The dates follow the route too, on a line offset below it by the same amount,
-            // measured to the middle of the text since the glyphs are centred on their path.
-            const offsetPx = (ARROW_DTG_OFFSET_PX + BASE_FONT_SIZE_PX / 2) * scale;
-            const below = offsetBelow(anchor, p1, p2, context.resolution, offsetPx);
-            const under = offsetPath(baseCoords, [below[0] - anchor[0], below[1] - anchor[1]]);
             // Measured from the anchor's place on the route, which a short last leg can put on an
             // earlier leg than the one `below` was offset from.
             const {index, t} = locateAlong(baseCoords, pathLength(baseCoords) - fromEnd);
             const [ra, rb] = [baseCoords[index], baseCoords[index + 1]];
             const onRoute: ProjectedPosition = [ra[0] + (rb[0] - ra[0]) * t, ra[1] + (rb[1] - ra[1]) * t];
-            paints.push(...textOnPath(under, distanceAlongPath(under, onRoute), 'end', straight.text!, context));
+            /*
+             * **`W -` over `W1`, each line following the route** (R-009). A run along a path
+             * cannot break, so the pair is laid as two runs, the second one line further below.
+             * Each is offset to the middle of its text, since the glyphs are centred on their path.
+             */
+            dateText.split('\n').forEach((line, i) => {
+                const at = offsetBelow(anchor, p1, p2, context.resolution, (ARROW_DTG_OFFSET_PX + i * ARROW_DTG_LINE_PX) * scale);
+                const straight = asAmplifier(label(feature, at, line, scale, {rotation, align, baseline: 'top'}));
+                const offsetPx = (ARROW_DTG_OFFSET_PX + i * ARROW_DTG_LINE_PX + BASE_FONT_SIZE_PX / 2) * scale;
+                const below = offsetBelow(anchor, p1, p2, context.resolution, offsetPx);
+                const under = offsetPath(baseCoords, [below[0] - anchor[0], below[1] - anchor[1]]);
+                paints.push(...textOnPath(under, distanceAlongPath(under, onRoute), 'end', straight.text!, context));
+            });
         }
 
         return paints;

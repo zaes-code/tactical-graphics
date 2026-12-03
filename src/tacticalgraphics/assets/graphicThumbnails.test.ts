@@ -1,8 +1,12 @@
+// @vitest-environment node
 import {isPaintable} from '../symbology/registry';
 import {listTacticalGraphicNames} from '../core/render';
 import {TacticalGraphicName} from '../core/type';
 
-import {getGraphicThumbnailSvg, getGraphicThumbnailUrl, GRAPHIC_THUMBNAIL_SVGS} from './graphicThumbnails';
+import {getGraphicThumbnailSvg, getGraphicThumbnailUrl, GRAPHIC_THUMBNAIL_SVGS, GRAPHIC_THUMBNAIL_VARIANTS} from './graphicThumbnails';
+import {configureTacticalGraphics, resetTacticalGraphicsConfig} from '../core/config';
+import {resolveStandard} from '../core/standards';
+import {getSpecifications} from '../core/specifications';
 
 /**
  * The thumbnails are generated (`npm run gen:thumbnails`), so this suite does not
@@ -147,5 +151,33 @@ describe('graphic thumbnails', () => {
         const outline = /<path d="(M[^"]*Z)"/.exec(svg);
         expect(outline).not.toBeNull();
         expect((outline as RegExpExecArray)[1].match(/L/g)?.length).toBeLessThanOrEqual(4);
+    });
+});
+
+describe('thumbnails follow the standards order', () => {
+    afterEach(() => resetTacticalGraphicsConfig());
+
+    it('shows the version the order resolves to', () => {
+        // Control's heads are open in FM 1-02.2, which the default order draws, and solid in APP-6(E).
+        const fm = getGraphicThumbnailSvg(TacticalGraphicName.Control);
+        configureTacticalGraphics({standards: ['APP-6(E)', 'MIL-STD-2525E', 'FM 1-02.2']});
+        const app6 = getGraphicThumbnailSvg(TacticalGraphicName.Control);
+        expect(app6).toBe(GRAPHIC_THUMBNAIL_VARIANTS[TacticalGraphicName.Control]!['APP-6(E)']);
+        expect(app6).not.toBe(fm);
+        expect(getGraphicThumbnailUrl(TacticalGraphicName.Control)).not.toBe(getGraphicThumbnailUrl(TacticalGraphicName.Control, 'FM 1-02.2'));
+    });
+
+    it('keeps the default picture for a graphic that looks the same in every standard', () => {
+        configureTacticalGraphics({standards: ['APP-6(E)', 'MIL-STD-2525E', 'FM 1-02.2']});
+        expect(getGraphicThumbnailSvg(TacticalGraphicName.Contain)).toBe(GRAPHIC_THUMBNAIL_SVGS[TacticalGraphicName.Contain]);
+    });
+
+    it('files a version only under a standard that defines the graphic', () => {
+        for (const [name, byStandard] of Object.entries(GRAPHIC_THUMBNAIL_VARIANTS)) {
+            for (const standard of Object.keys(byStandard!)) {
+                expect(resolveStandard(name as TacticalGraphicName, [standard as never])).toBe(standard);
+            }
+            expect(getSpecifications(name as TacticalGraphicName).length).toBeGreaterThan(1);
+        }
     });
 });

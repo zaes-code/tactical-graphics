@@ -7,27 +7,27 @@ import {toDegrees, toRadians} from "../core/math";
 import * as turf from '../core/turf';
 
 /**
- * Depth of the bow as a multiple of `size`, when the caller supplies none.
- * The operator drags it from there — see `TurnGraphicBase.setBandRange`.
+ * The bend of a 90 degree circular arc, as a multiple of `size`, and the only bend a turn takes.
+ *
+ * 2525E p576 and p628 draw both turns as a quarter circle from point 2 to point 1, and APP-06
+ * 270504 joins the two points "by a 90 degree arc". A quarter circle on a chord of `2 * size` has
+ * a radius of `size * sqrt(2)` and stands `size * (sqrt(2) - 1)` off the chord at its apex, which
+ * is point 3; `bend` measures twice that. Point 3 is still dragged, and its side of the chord
+ * picks which way the arc bows ("Point 3 indicates on which side of the line the arc is placed").
  */
-export const TURN_DEFAULT_BEND = 0.5;
+export const TURN_ARC_BEND = 2 * (Math.SQRT2 - 1);
+
 /**
- * How sharp the turn may get. Past the ceiling the curve doubles back on itself and the
- * arrowhead points into the graphic.
- *
- * **The floor was 0.15 and is now 0.02.** It was there to keep a bow that still reads as
- * a turn rather than a straight line, which is a fair thing to want — but the bend handle
- * sits a fixed share of `|bend| x size` from the centre, so the floor is also a wall the
- * *handle* stops at: measured on a 300 px chord, it tracked the cursor exactly for 100 px and then froze
- * dead while the pointer kept going, and picked up again from where it had stopped on the
- * way back. A handle that stops following is the same silent refusal a floor on a resize
- * was, and it reads as the drag accelerating away from the graphic.
- *
- * 0.02 still guards the degenerate case — a bend of exactly zero has no curve for the
- * label's gap to sit in — while leaving the handle free for the whole range an operator can
- * actually aim at. Flattening a turn until it is nearly a line is now their call.
+ * The bend a turn is drawn with when the caller supplies none. Since the arc was locked to 90
+ * degrees this is {@link TURN_ARC_BEND}.
+ */
+export const TURN_DEFAULT_BEND = TURN_ARC_BEND;
+/**
+ * The bend range a turn used to accept before its arc was locked to 90 degrees.
+ * @deprecated Nothing reads it; {@link clampTurnBend} returns {@link TURN_ARC_BEND} with the given side.
  */
 export const TURN_MIN_BEND = 0.02;
+/** @deprecated See {@link TURN_MIN_BEND}. */
 export const TURN_MAX_BEND = 1.6;
 
 /** Arrowhead length as a fraction of `size`, when `headSize` is not supplied. */
@@ -42,10 +42,9 @@ const CURVE_STEPS = 32;
  */
 const LABEL_GAP_RATIO = 0.16;
 
-/** Keeps `bend` inside the range the shape stays readable over. */
+/** The 90 degree arc's bend, on the side `bend` asks for. @see TURN_ARC_BEND */
 export function clampTurnBend(bend: number): number {
-    const magnitude = Math.min(TURN_MAX_BEND, Math.max(TURN_MIN_BEND, Math.abs(bend)));
-    return bend < 0 ? -magnitude : magnitude;
+    return bend < 0 ? -TURN_ARC_BEND : TURN_ARC_BEND;
 }
 
 /**
@@ -142,22 +141,27 @@ export class Turn extends TacticalGraphicsBase<TurnOptions> {
     }
 
     /**
-     * The bowed curve, rear → arrow end, in EPSG:4326.
+     * The 90 degree arc, rear → arrow end, in EPSG:4326.
      *
-     * **Built through anchor point 3**, which is the same point `generateHandles`
-     * publishes as the bend grip. A bow whose depth is measured on the ground and then
-     * interpolated in degrees reaches a slightly different place — nothing at the equator,
-     * about 1% of the symbol at 75 degrees — and the grip was left sitting off the line it
-     * belongs to, further out the bigger the symbol and the further north it was drawn.
-     * The apex and the grip are one number now, so they cannot disagree.
-     * @see anchorsForBow, GeometryService.bendLineThroughApex
+     * Its apex is anchor point 3, which `generateHandles` publishes as the bend grip, so the
+     * grip sits on the line. @see TURN_ARC_BEND, anchorsForBow
      */
     private curve(base: Feature<any>, opts?: TurnOptions): Position[] {
         const {center, angle, size, bend} = this.frame(base, opts);
-        const chordStart = geometryService.translateCoordinates(center, size, angle + Math.PI);
-        const chordEnd = geometryService.translateCoordinates(center, size, angle);
-        const apex = anchorsForBow(center, size, toDegrees(angle), bend)[2];
-        return geometryService.bendLineThroughApex([chordStart, chordEnd], apex, CURVE_STEPS);
+        // A quarter circle in the chord's frame: `u` toward the tip, `v` to its left. Its centre
+        // stands `size` off the chord, opposite the apex, so the arc meets both ends of the chord.
+        const side = bend < 0 ? -1 : 1;
+        const radius = size * Math.SQRT2;
+        const at = (u: number, v: number): Position => {
+            const distance = Math.hypot(u, v);
+            if (distance === 0) return center;
+            const bearing = 90 - toDegrees(angle + Math.atan2(v, u));
+            return turf.destination(turf.point(center), distance, bearing, {units: 'meters'}).geometry.coordinates as Position;
+        };
+        return Array.from({length: CURVE_STEPS + 1}, (_, i) => {
+            const phi = toRadians(side * (-135 + (90 * i) / CURVE_STEPS));
+            return at(radius * Math.cos(phi), side * size + radius * Math.sin(phi));
+        });
     }
 
     /** Cumulative along-curve distance to each vertex, in meters. */

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The axis arrows' line work, against their plates
  *

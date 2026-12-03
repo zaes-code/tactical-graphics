@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The airfield is a point, the airfield zone is an area
  *

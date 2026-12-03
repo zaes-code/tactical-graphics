@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # PAA rides the outline of a turned rectangle
  *

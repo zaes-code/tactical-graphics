@@ -54,7 +54,7 @@ export function generateRadialLineStrings(
     const effectiveArc = totalArc - totalGap;
 
     if (effectiveArc <= 0) {
-        console.warn("Not enough arc space for lines given the gap.");
+        // The gap takes the whole arc at this size: nothing to draw, which is not an error.
         return [];
     }
 
@@ -98,7 +98,7 @@ export function generateArcTrianglesWithGap(
     const effectiveArc = totalArc - totalGap;
 
     if (effectiveArc <= 0) {
-        console.warn("Not enough arc space for triangles given the gap.");
+        // The gap takes the whole arc at this size: nothing to draw, which is not an error.
         return [];
     }
 

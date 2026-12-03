@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Moved labels keep out of other areas and keep their size
  *

@@ -63,7 +63,8 @@ describe('the rule behind the answer', () => {
         TacticalGraphicName.Gap,
         TacticalGraphicName.Block,
         TacticalGraphicName.Withdraw,
-        TacticalGraphicName.LinearTarget,
+        // The linear targets left this list, as abatis did below: 2525E draws them by
+        // Line1, which takes additional points.
         // **Abatis has left this list**, since it was uncapped to match 280100's
         // "additional points can be defined to extend the line". A free-form route has
         // vertices to grab, so it takes the same answer as every other obstacle line in

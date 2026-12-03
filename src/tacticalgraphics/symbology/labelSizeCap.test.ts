@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A label may not outgrow its own symbol
  *

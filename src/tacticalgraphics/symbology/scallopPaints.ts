@@ -23,7 +23,7 @@ import {
     getLabelHaloColor,
     maxGraphicLabelScale,
 } from '../core/symbology';
-import {TacticalGraphicHostility} from '../core/type';
+import {TacticalGraphicHostility, getLabel} from '../core/type';
 import {
     DECORATION_MIN_PX,
     LINE_OF_CONTACT_OFFSET_PX,
@@ -38,7 +38,7 @@ import {
     uprightRotation,
     wavePath,
 } from './decorations';
-import {amplifierDash, lineColorOf, scaleOf, labelColorOf} from './paintFunctions';
+import {amplifierDash, lineColorOf, scaleOf, labelColorOf, showsEny} from './paintFunctions';
 import {endAnchorInView} from './viewFollow';
 import {labelGapPx} from './labelFit';
 
@@ -51,13 +51,19 @@ function vertices(feature: PaintFeature): ProjectedPosition[] {
     return [];
 }
 
-/** The forward line of own troops: one scalloped line in the affiliation's color. */
+/**
+ * The forward line of own troops: one scalloped line in the affiliation's color, with the configured
+ * standard's literal outside each end (MIL-STD-2525E p477 prints `FLOT`; APP-6(E) and FM 1-02.2 print
+ * none) and `ENY` above it on a hostile line, where 2525E boxes N.
+ */
 export function forwardLineOfOwnTroopsPaint(): LinePaint {
     return (feature, context) => {
         const coords = vertices(feature);
         if (coords.length < 2) return [];
 
         const scale = decorationScale(coords, false, context.resolution, WAVE_AMPLITUDE_PX);
+        const literal = feature.properties?.name ? getLabel(feature.properties.name) : '';
+        const text = [showsEny(feature) ? 'ENY' : '', literal].filter(Boolean).join('\n');
         return [{
             geometry: {
                 type: 'LineString',
@@ -66,15 +72,63 @@ export function forwardLineOfOwnTroopsPaint(): LinePaint {
                     WAVE_WAVELENGTH_PX * scale * context.resolution,
                     WAVE_AMPLITUDE_PX * scale * context.resolution,
                     1,
+                    0,
+                    context.decorationBounds,
                 ),
             },
             stroke: {color: lineColorOf(feature), widthPx: LINE_WIDTH(), dashPx: amplifierDash(feature)},
-        }];
+        }, ...endTextPaints(feature, context, coords, text, WAVE_AMPLITUDE_PX * scale * context.resolution)];
     };
 }
 
 /** Clearance between the line's end and the nearest edge of its "LC", in pixels. */
 const LC_LABEL_PAD_PX = 10;
+
+/**
+ * `text` outside each end of a line, reading along it and kept upright; an end off screen takes its
+ * text to where the line comes into the view, reading inward from there. `acrossMap` is how far the
+ * line's decoration reaches either side of it, in map units, so the moved text clears it.
+ * The line of contact's `LC` and the forward line of own troops' `FLOT` are both drawn this way.
+ * @see endAnchorInView
+ */
+function endTextPaints(feature: PaintFeature, context: PaintContext, coords: ProjectedPosition[], text: string, acrossMap: number): Paint[] {
+    if (!text) return [];
+    const start = coords[0];
+    const end = coords[coords.length - 1];
+    const scale = scaleOf(feature, context);
+    // `uprightRotation` flips through 180° to keep text upright, so a line drawn
+    // right-to-left needs its anchors swapped to keep the labels outside the graphic.
+    const reversed = end[0] < start[0];
+    const widest = Math.max(...text.split('\n').map(line => textWidth(context, line, fontStyle, scale)));
+
+    const paint = (at: ProjectedPosition, rotation: number, align: 'left' | 'right', sign: number): Paint => ({
+        geometry: {type: 'Point', coordinates: at},
+        text: {
+            text,
+            font: fontStyle,
+            fill: labelColorOf(feature),
+            halo: {color: getLabelHaloColor(), widthPx: HALO_WIDTH},
+            rotation,
+            align,
+            baseline: 'middle',
+            offsetXPx: sign * labelGapPx(LC_LABEL_PAD_PX, scale),
+            scale,
+        },
+    });
+
+    const at = (which: 'start' | 'end'): Paint => {
+        const footprint = {alongPx: widest / 2 + labelGapPx(LC_LABEL_PAD_PX, scale), acrossPx: acrossMap / context.resolution};
+        const moved = endAnchorInView(coords, which, footprint, context);
+        if (!moved) {
+            return which === 'start'
+                ? paint(start, uprightRotation(start, end), reversed ? 'left' : 'right', reversed ? 1 : -1)
+                : paint(end, uprightRotation(end, start), reversed ? 'right' : 'left', reversed ? -1 : 1);
+        }
+        const inward = which === 'start' ? (reversed ? 'right' : 'left') : reversed ? 'left' : 'right';
+        return paint(moved.at, uprightRotation(moved.from, moved.to), inward, 0);
+    };
+    return [at('start'), at('end')];
+}
 
 /**
  * The line of contact: two mirrored scalloped lines — hostile above, friendly
@@ -116,35 +170,13 @@ export function lineOfContactPaint(): LinePaint {
         const {dir} = pathPointAt(coords, pathLength(coords) / 2);
         const enemySign = upSign(dir);
 
-        const start = coords[0];
-        const end = coords[coords.length - 1];
-        const scale2 = scaleOf(feature, context);
-        // `uprightRotation` flips through 180° to keep text upright, so a line drawn
-        // right-to-left needs its anchors swapped to keep the labels outside the graphic.
-        const reversed = end[0] < start[0];
-
-        const lc = (at: ProjectedPosition, rotation: number, align: 'left' | 'right', sign: number): Paint => ({
-            geometry: {type: 'Point', coordinates: at},
-            text: {
-                text: 'LC',
-                font: fontStyle,
-                fill: labelColorOf(feature),
-                halo: {color: getLabelHaloColor(), widthPx: HALO_WIDTH},
-                rotation,
-                align,
-                baseline: 'middle',
-                offsetXPx: sign * labelGapPx(LC_LABEL_PAD_PX, scale2),
-                scale: scale2,
-            },
-        });
-
         return [
             {
-                geometry: {type: 'LineString', coordinates: wavePath(coords, wavelengthMap, -amplitudeMap, enemySign, offsetMap)},
+                geometry: {type: 'LineString', coordinates: wavePath(coords, wavelengthMap, -amplitudeMap, enemySign, offsetMap, context.decorationBounds)},
                 stroke: {color: getColorByHostility(TacticalGraphicHostility.hostileFaker), widthPx: LINE_WIDTH()},
             },
             {
-                geometry: {type: 'LineString', coordinates: wavePath(coords, wavelengthMap, -amplitudeMap, -enemySign, offsetMap)},
+                geometry: {type: 'LineString', coordinates: wavePath(coords, wavelengthMap, -amplitudeMap, -enemySign, offsetMap, context.decorationBounds)},
                 // **The friendly identity's colour, not the unaffiliated default.** This
                 // wave *is* the friendly side of the symbol — the graphic draws both
                 // identities at once — so painting it in the fallback line colour said
@@ -152,25 +184,9 @@ export function lineOfContactPaint(): LinePaint {
                 // re-coloured its affiliations re-coloured only half the symbol.
                 stroke: {color: getColorByHostility(TacticalGraphicHostility.friend), widthPx: LINE_WIDTH()},
             },
-            lcAt(start, 'start'),
-            lcAt(end, 'end'),
+            ...endTextPaints(feature, context, coords, 'LC', amplitudeMap + offsetMap),
         ];
 
-        /*
-         * `LC` outside each end; an end off screen takes its `LC` to where the line comes into
-         * the view, reading inward from there along the line. @see endAnchorInView
-         */
-        function lcAt(at: ProjectedPosition, which: 'start' | 'end'): Paint {
-            const footprint = {alongPx: textWidth(context, 'LC', fontStyle, scale2) / 2 + labelGapPx(LC_LABEL_PAD_PX, scale2), acrossPx: (amplitudeMap + offsetMap) / res};
-            const moved = endAnchorInView(coords, which, footprint, context);
-            if (!moved) {
-                return which === 'start'
-                    ? lc(at, uprightRotation(start, end), reversed ? 'left' : 'right', reversed ? 1 : -1)
-                    : lc(at, uprightRotation(end, start), reversed ? 'right' : 'left', reversed ? -1 : 1);
-            }
-            const inward = which === 'start' ? (reversed ? 'right' : 'left') : reversed ? 'left' : 'right';
-            return lc(moved.at, uprightRotation(moved.from, moved.to), inward, 0);
-        }
     };
 }
 

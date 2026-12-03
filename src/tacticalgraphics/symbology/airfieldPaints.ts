@@ -141,7 +141,7 @@ export const AIRFIELD_DROP_HALF_WIDTH_PX = 34;
  * identically, which is why nobody could tell the graphics apart.
  */
 export function airfieldPointPaint(): AirfieldPaint {
-    return (feature, context) => {
+    return (feature, _context) => {
         const geometry = feature.geometry;
         if (geometry.type !== 'MultiLineString' || geometry.coordinates.length < 2) return [];
 
@@ -205,5 +205,3 @@ export function airfieldPointLabelPaint(name: TacticalGraphicName): AirfieldPain
     };
 }
 
-/** The graphic this paints. Exported so the registry and the tests name one thing. */
-export const AIRFIELD = TacticalGraphicName.Airfield;

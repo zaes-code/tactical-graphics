@@ -90,7 +90,7 @@ export {
  * user drag the sharpness has to clamp with the same numbers the generator
  * does, or the handle drifts off the curve at the extremes.
  */
-export {TURN_DEFAULT_BEND, TURN_MIN_BEND, TURN_MAX_BEND, clampTurnBend, turnBendFrom, turnBendFromOffset} from './graphics/Turn';
+export {TURN_ARC_BEND, TURN_DEFAULT_BEND, TURN_MIN_BEND, TURN_MAX_BEND, clampTurnBend, turnBendFrom, turnBendFromOffset} from './graphics/Turn';
 /** Envelopment's half-circle radius, exported for the same reason as Turn's bend. */
 export {
     ENVELOPMENT_DEFAULT_BEND,
@@ -167,6 +167,10 @@ export {
     getFullSizeDecorations,
     getSmoothLines,
     getEnemyLabels,
+    getCorridorControlPoints,
+    getStandards,
+    completeStandards,
+    DEFAULT_STANDARDS,
     getMinLabelSize,
     getAutoPlaceLabels,
     getTacticalGraphicsConfig,
@@ -175,7 +179,9 @@ export {
     setDefaultLineWidth,
     setTacticalGraphicsConfig,
 } from './core/config';
-export type {TacticalGraphicsConfigOptions} from './core/config';
+export type {SymbologyStandard, TacticalGraphicsConfigOptions} from './core/config';
+export {listFieldRules, omittedFields, resolveStandard, standardProperties} from './core/standards';
+export type {StandardField} from './core/standards';
 export {SMOOTHED_GRAPHICS, smoothingKindOf} from './core/smoothing';
 export type {SmoothingKind} from './core/smoothing';
 
@@ -356,6 +362,7 @@ export {
     withFittedDashes,
 } from './symbology/dashFit';
 export {DASHED_PARTS, dashedPartsOf} from './core/dashedParts';
+export {FILLED_PARTS, filledPartsOf} from './core/filledParts';
 export {FIELD_OF_FIRE_BLADE, FIELD_OF_FIRE_GRAPHICS, isFieldOfFire} from './core/fieldOfFire';
 export {drawIsComplete} from './core/drawCompletion';
 export {completeDemolitionBase} from './core/drawnBase';
@@ -424,7 +431,7 @@ export type {StaticMinefieldLayout} from './symbology/protectionLinePaints';
 export {decisionLinePaint, mobilityCorridorPaint} from './symbology/endGlyphLinePaints';
 export {sweptArcTaskPaint} from './symbology/sweptArcTaskPaints';
 export {followTaskPaint, followTaskSymbol} from './symbology/followTaskPaints';
-export {searchAreaSymbol, sweptArcTaskSymbol, UNIT_SYMBOL_GRAPHICS, type UnitSymbolPlacement} from './symbology/unitSymbolPaints';
+export {advanceToContactSymbol, searchAreaSymbol, sweptArcTaskSymbol, UNIT_SYMBOL_GRAPHICS, type UnitSymbolPlacement} from './symbology/unitSymbolPaints';
 export type {FollowVariant} from './symbology/followTaskPaints';
 export {obstacleBypassPaint} from './symbology/obstacleBypassPaints';
 export {demonstrationPaint, escortPaint} from './symbology/escortAndDemonstrationPaints';
@@ -453,6 +460,7 @@ export {advanceToContactLabelPaint, attackHelicopterAxisLabelPaint, aviationAxis
 export {blockPaint, breachPaint, clearPaint} from './symbology/blockPaints';
 export {
     CROSSED_HALF_WIDTH_PX,
+    advanceToContactPaint,
     barSymbolPaint,
     baseDefenseZoneLabelPaint,
     crossedMissionTaskLabelPaint,
@@ -465,7 +473,7 @@ export {
 export {coordinatedFireLinePaint, dateRangeLabel, engineerWorkLinePaint, munitionFlightPathPaint} from './symbology/midLabelLinePaints';
 export {arrowheadedLinePaint, forwardLineOfOwnTroopsPaint, lineOfContactPaint} from './symbology/scallopPaints';
 export {fieldsOfFirePaint, passageLanePaint} from './symbology/mobilityPaints';
-export {formatLaneWidth, overheadWirePaint, safeLaneOrGapPaint} from './symbology/overheadWirePaints';
+export {formatLaneWidth, OVERHEAD_WIRE_PYLON_2525E, overheadWirePaint, safeLaneOrGapPaint} from './symbology/overheadWirePaints';
 export {exfiltratePaint, reliefInPlacePaint, turnPaint} from './symbology/routedTaskPaints';
 export {battlePositionPaint, echelonMarks, strongPointPaint, unexplodedOrdnanceAreaPaint} from './symbology/echelonPaints';
 export {aegisSingleTargetPaint} from './symbology/aegisTargetPaints';
@@ -502,11 +510,11 @@ export {securityOperationArm, securityOperationHalfExtent, SECURITY_OPERATION_PX
 // rather than two. @see SECURITY_OPERATION_HALF_EXTENT_PX
 export {SECURITY_OPERATION_HALF_EXTENT_PX} from './core/symbology';
 export {maxAreaVertices} from './core/handles';
-export {drawClickCount, drawsByAnchorClicks, drawsByRangeClicks, drawsCentreToEdge, drawsEndToEnd, drawsInTwoClicks, frameFromDrag, statesShapeAsRangeBands} from './core/symbology';
+export {drawClickCount, minimumDrawClicks, drawsByAnchorClicks, drawsByRangeClicks, drawsCentreToEdge, drawsEndToEnd, drawsInTwoClicks, frameFromDrag, statesShapeAsRangeBands} from './core/symbology';
 // Where an arc mission task's second click lands: on its start point, so the draw files the
 // rotation that puts it there. @see START_POINT_GRAPHICS
 export {rotationFromDrawnPoint} from './core/symbology';
-export {declaredSnapshotVersion, describedProperties, editableBaseGeometry, filedBaseGeometry, LEGACY_SNAPSHOT_VERSION, SNAPSHOT_PROPERTY, SNAPSHOT_VERSION, snapshotVersionOf, toSnapshot} from './core/snapshot';
+export {assertReadableSnapshotVersion, declaredSnapshotVersion, describedProperties, editableBaseGeometry, filedBaseGeometry, LEGACY_SNAPSHOT_VERSION, SNAPSHOT_PROPERTY, SNAPSHOT_VERSION, snapshotVersionOf, toSnapshot, UnsupportedSnapshotVersionError} from './core/snapshot';
 export type {TacticalGraphicsSnapshot} from './core/snapshot';
 export type {DragFrame} from './core/symbology';
 // The seed gap between a multiple-strike zone's two rings, in screen pixels; a holder
@@ -609,7 +617,7 @@ export {amplifierText, withFadedPaints, withHiddenAmplifiers, withLegibleText, w
  * projected meters, the completed amplifier bag, and what the paint functions read. Every
  * renderer that draws from the shared paint layer builds through here, so they agree on
  * sizes, defaults and old-file repairs. `restoreSnapshotGraphics` is the file door;
- * `centerSymbolPlacement` places a host's unit symbol on the six graphics that carry one.
+ * `centerSymbolPlacement` places a host's unit symbol on every graphic that carries one (`CENTER_SYMBOL_GRAPHICS`).
  */
 export {
     buildPaintedGraphic,
@@ -624,6 +632,6 @@ export {
 } from './core/paintedGraphic';
 export type {PaintedGraphic} from './core/paintedGraphic';
 export {restoreSnapshotGraphics} from './core/restoreGraphic';
-export type {RestoredGraphic} from './core/restoreGraphic';
+export type {RestoredGraphic, RestoreSnapshotOptions, SkippedSnapshotFeature} from './core/restoreGraphic';
 export {centerSymbolPlacement, followTaskCenter, securityOperationCenter} from './core/centerSymbol';
 export {lonLatToMercator, mercatorToLonLat} from './core/mercator';

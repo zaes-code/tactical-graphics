@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A drag is measured on a screen and stored as a distance
  *

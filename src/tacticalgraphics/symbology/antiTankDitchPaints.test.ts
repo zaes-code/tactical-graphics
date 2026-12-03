@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The anti-tank ditch reinforced with mines has to look reinforced with mines
  *

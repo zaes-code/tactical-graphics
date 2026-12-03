@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The sector fan's handles, and what each one means
  *

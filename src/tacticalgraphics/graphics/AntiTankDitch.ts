@@ -86,7 +86,7 @@ export class AntiTankDitch extends TacticalGraphicsBase<BaseGraphicOptions> {
      * The drawn route, and only that - the teeth are screen-space and live in the style
      * function. @see the class comment.
      */
-    generateGraphics(base: Feature<LineString>, opts?: BaseGraphicOptions): Feature<MultiLineString> {
+    generateGraphics(base: Feature<LineString>, _opts?: BaseGraphicOptions): Feature<MultiLineString> {
         const coords = base.geometry.coordinates;
 
         // Mid-draw the interaction hands us a one-point sketch on every pointer move.
@@ -95,13 +95,13 @@ export class AntiTankDitch extends TacticalGraphicsBase<BaseGraphicOptions> {
         return this.asMultiLineStringFeature([coords]);
     }
 
-    generateHandles(base: Feature<LineString>, opts?: BaseGraphicOptions): Feature<MultiPoint> {
+    generateHandles(base: Feature<LineString>, _opts?: BaseGraphicOptions): Feature<MultiPoint> {
         const coords = base.geometry.coordinates;
         return this.asMultiPointFeature([coords[0], coords[coords.length - 1]]);
     }
 
     /** No amplifiers: affiliation and nothing else. */
-    generateLabels(base: Feature<LineString>, opts?: BaseGraphicOptions): Feature<MultiPoint> {
+    generateLabels(_base: Feature<LineString>, _opts?: BaseGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature([]);
     }
 }

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The aviation bow-tie stays on the line it annotates
  *

@@ -38,7 +38,7 @@ export class SafeLaneOrGap extends TacticalGraphicsBase<PointGraphicOptions> {
         return geometryService.passageLineGraphic(base.geometry.coordinates, size);
     }
 
-    generateHandles(base: Feature<LineString>, opts: PointGraphicOptions): Feature<MultiPoint> {
+    generateHandles(base: Feature<LineString>, _opts: PointGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature(base.geometry.coordinates);
     }
 
@@ -49,7 +49,7 @@ export class SafeLaneOrGap extends TacticalGraphicsBase<PointGraphicOptions> {
      * to point 2, centred between them, so the paint needs the direction as well as the
      * middle — and a single point gives it neither.
      */
-    generateLabels(base: Feature<LineString>, opts: PointGraphicOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts: PointGraphicOptions): Feature<MultiPoint> {
         const coords = base.geometry.coordinates;
         return this.asMultiPointFeature([coords[0], coords[coords.length - 1]]);
     }

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Breach and canalize cap each arm with a short tick about a letter tall (MIL-STD-2525E
  * Table L-XXI 340200 / 340400): 0.2 of the half-opening either side of the arm's end.

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # APP-06 341200/341300 — follow and assume, follow and support
  *

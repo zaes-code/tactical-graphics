@@ -112,7 +112,7 @@ export class WireObstacle extends TacticalGraphicsBase<BaseGraphicOptions> {
      * what distinguishes them to a non-OpenLayers consumer. `WIRE_STYLES` is exported so a
      * second renderer can read the same ladder rather than reinvent it.
      */
-    generateGraphics(base: Feature<LineString>, opts?: BaseGraphicOptions): Feature<MultiLineString> {
+    generateGraphics(base: Feature<LineString>, _opts?: BaseGraphicOptions): Feature<MultiLineString> {
         const coords = base.geometry.coordinates;
 
         // Between the first map click and the second the draw interaction hands us a
@@ -123,12 +123,12 @@ export class WireObstacle extends TacticalGraphicsBase<BaseGraphicOptions> {
         return this.asMultiLineStringFeature([coords]);
     }
 
-    generateHandles(base: Feature<LineString>, opts?: BaseGraphicOptions): Feature<MultiPoint> {
+    generateHandles(base: Feature<LineString>, _opts?: BaseGraphicOptions): Feature<MultiPoint> {
         const coords = base.geometry.coordinates;
         return this.asMultiPointFeature([coords[0], coords[coords.length - 1]]);
     }
 
-    generateLabels(base: Feature<LineString>, opts?: BaseGraphicOptions): Feature<MultiPoint> {
+    generateLabels(_base: Feature<LineString>, _opts?: BaseGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature([]);
     }
 }

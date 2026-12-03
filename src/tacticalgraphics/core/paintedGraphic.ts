@@ -1,4 +1,5 @@
 import type {Feature as GeoJSONFeature, Position} from 'geojson';
+import {standardProperties} from './standards';
 import {RSD_DEFAULT_START_SHARE} from '../graphics/MaritimeArea';
 import {resolveRangeFanBands} from '../graphics/RangeFan';
 import {withFittedDashes} from '../symbology/dashFit';
@@ -11,7 +12,7 @@ import {drawnAnchorFrame, drawnAnchors} from './drawnAnchors';
 import {normalizeDrawnBase} from './drawnBase';
 import {carriesRectangleLength, groundMeters, isMovementGraphic, isRectangular, RANGE_FANS, ratioLockOf, rectangleAmplifiers, shapedByWidth, usesDrawnAnchors} from './handles';
 import {groundLength} from './mercator';
-import {boundsOf, outerRingOf, type Paint, type PaintContext, type PaintFeature, paintGeometryMembers, paintGeometryPositions, type ProjectedGeometry, type ProjectedInputGeometry, type ProjectedPosition} from './paint';
+import {boundsOf, hasLabelClearance, outerRingOf, type Paint, type PaintContext, type PaintFeature, paintGeometryMembers, paintGeometryPositions, type ProjectedGeometry, type ProjectedInputGeometry, type ProjectedPosition} from './paint';
 import {renderTacticalGraphic, TACTICAL_GRAPHIC_KEY, type TacticalGraphicProperties, toGraphicOptions} from './render';
 import {describedProperties} from './snapshot';
 import {areaLabelRing, configuredLabelScale, fontStyle, GLYPH_CUT_GAP_GRAPHICS, topEdgeLabel, usesStandoffWidth} from './symbology';
@@ -1046,6 +1047,16 @@ function handlePositions(geometry: GeoJSONFeature['geometry']): ProjectedPositio
 }
 
 /**
+ * `feature` with the configured standard's properties: the same object when the standard leaves
+ * nothing out, which is almost always, so nothing keyed on it misses. @see standardProperties
+ */
+function forStandard<T extends {properties?: TacticalGraphicProperties}>(name: TacticalGraphicName, feature: T): T {
+    if (!feature.properties) return feature;
+    const properties = standardProperties(name, feature.properties);
+    return properties === feature.properties ? feature : {...feature, properties};
+}
+
+/**
  * Every mark one graphic contributes at this view scale.
  *
  * Returns an empty list for a graphic with no paint function rather than throwing or
@@ -1063,9 +1074,15 @@ export function paintGraphic(graphic: PaintedGraphic, context: PaintContext): Pa
     //
     // The dash fit runs once per half, as OpenLayers' does, because OpenLayers styles the
     // graphic and its labels as two features and cannot see both at once. @see withFittedDashes
-    const paints = withFittedDashes(withUnobscuredNames(withLegibleText(withHiddenAmplifiers(painters.graphic(graphic.graphic, context), graphic.graphic.hideAmplifiers)), context), context);
+    //
+    // Each half is handed the properties of the configured standard's version: values that
+    // standard does not box are left out here, at paint time, so a change of `standards` needs
+    // only a repaint. @see standardProperties
+    const own = forStandard(graphic.name, graphic.graphic);
+    const paints = withFittedDashes(withUnobscuredNames(withLegibleText(withHiddenAmplifiers(painters.graphic(own, context), graphic.graphic.hideAmplifiers)), context), context);
     if (painters.label && graphic.labels) {
-        paints.push(...withFittedDashes(withUnobscuredNames(withLegibleText(withHiddenAmplifiers(painters.label(placeAreaLabel(graphic.labels, context), context), graphic.labels.hideAmplifiers)), context), context));
+        const labels = forStandard(graphic.name, graphic.labels);
+        paints.push(...withFittedDashes(withUnobscuredNames(withLegibleText(withHiddenAmplifiers(painters.label(placeAreaLabel(labels, context), context), graphic.labels.hideAmplifiers)), context), context));
     }
     return paints;
 }
@@ -1085,7 +1102,7 @@ export function placeAreaLabel(labels: PaintFeature, context: PaintContext): Pai
  * worked out when the context names something to avoid. @see PaintContext.avoid
  */
 function areaLabelFootprint(labels: PaintFeature, context: PaintContext): LabelFootprint | undefined {
-    if (!context.avoid?.length && !context.avoidLines?.length) return undefined;
+    if (!hasLabelClearance(context)) return undefined;
     const scale = configuredLabelScale();
     const text = getFullLabel(labels.properties.name, labels.properties.designation ?? '');
     return {alongPx: (context.measureText(text, fontStyle) * scale) / 2, acrossPx: BASE_FONT_SIZE_PX * scale};

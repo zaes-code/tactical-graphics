@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {chaikinKeepingEnds, chaikinLine, chaikinRing, smoothingKindOf} from './smoothing';
 import {configureTacticalGraphics, resetTacticalGraphicsConfig} from './config';
 import {renderTacticalGraphic, TacticalGraphicName} from '../index';

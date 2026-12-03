@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A route's identifier keeps its prefix when it is too small to read
  *

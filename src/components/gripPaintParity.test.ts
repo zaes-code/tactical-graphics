@@ -103,11 +103,12 @@ describe('a graphic whose handles are all inert draws none of them live', () => 
 describe('the grip on a first anchor is hidden by one rule, read by both engines', () => {
     const HIDDEN = NAMES.filter(hidesAnchorGrip);
 
-    it('names the eighteen two-point lines that only stretch', () => {
-        expect(HIDDEN).toHaveLength(18);
+    it('names the fifteen two-point lines that only stretch', () => {
+        expect(HIDDEN).toHaveLength(15);
         expect(HIDDEN).toContain(TacticalGraphicName.BearingLine);
         expect(HIDDEN).toContain(TacticalGraphicName.FerryCrossing);
-        expect(HIDDEN).toContain(TacticalGraphicName.LinearTarget);
+        // The three linear targets are not here: MIL-STD-2525E Line1 lets them extend.
+        expect(HIDDEN).not.toContain(TacticalGraphicName.LinearTarget);
         // Two points and a grip that moves one of them keeps both ends.
         expect(HIDDEN).not.toContain(TacticalGraphicName.MovingConvoy);
     });

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # An air zone keeps its doctrinal prefix when the block is too small to read
  *

@@ -19,8 +19,10 @@ describe('fields the plate boxes are offered', () => {
         [N.MinedAreaFenced, {dtg1: false}],
         // 340800: W over the D. 344100 / 344200: W above the line.
         [N.Delay, {dtg1: true, dtg2: false}],
-        [N.ForwardPassageOfLines, {dtg1: true, dtg2: false}],
-        [N.RearwardPassageOfLines, {dtg1: true, dtg2: false}],
+        // MIL-STD-2525E p627 boxes nothing beside P(F) / P(R); APP-6(E) p703-704 boxes W, which an
+        // APP-6-first order offers. @see standardsOrder.test.ts
+        [N.ForwardPassageOfLines, {dtg1: false, dtg2: false}],
+        [N.RearwardPassageOfLines, {dtg1: false, dtg2: false}],
         // 152700 / 152900: T and W - W1 beside the fixed letter.
         [N.FrontalAttack, {identifier1: true, dtg1: true, dtg2: true}],
         [N.TurningMovement, {identifier1: true, dtg1: true, dtg2: true}],

@@ -182,6 +182,14 @@ describe('encirclement teeth are sized against the shape, like the obstacle belt
         return (reach - half) / resolution;
     };
 
+    it('closes every tooth: the ring itself runs under the teeth', () => {
+        const ring = square(50_000);
+        const geometry = paintEncirclement(ringFeature(ring), context(100))[0].geometry;
+        if (geometry.type !== 'MultiLineString') throw new Error('expected line work');
+        expect(geometry.coordinates).toContainEqual(ring);
+        expect(geometry.coordinates.length).toBeGreaterThan(1);
+    });
+
     it('holds the same pixel height as the map zooms out', () => {
         // The same ring on the ground, seen four times as far out. A baked tooth would
         // report a quarter the pixels here; a screen-sized one reports the same number.
@@ -562,7 +570,7 @@ describe("a default line's identifier keeps its prefix when too small", () => {
         for (const t of ids) expect(16 * t.scale!).toBeCloseTo(MIN_LEGIBLE_TEXT_PX, 9);
         // The dates are left at the scale the graphic gave them.
         const dates = paints.filter(p => p.text?.baseline === 'top').map(p => p.text!);
-        expect(dates.map(t => t.text)).toEqual(['D1 - D2', 'D1 - D2']);
+        expect(dates.map(t => t.text)).toEqual(['D1 -\nD2', 'D1 -\nD2']);
         expect(16 * dates[0].scale!).toBeLessThan(MIN_LEGIBLE_TEXT_PX);
     });
 

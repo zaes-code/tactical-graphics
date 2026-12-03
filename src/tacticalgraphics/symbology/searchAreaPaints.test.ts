@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # APP-06 152200 — search area / reconnaissance area
  *
@@ -18,6 +19,8 @@ import {getPaintFunction, isPaintable} from './registry';
 import {searchAreaPaint} from './searchAreaPaints';
 import {SOLID_ARROWHEAD_HALF_ANGLE_DEG, SOLID_ARROWHEAD_PX} from './decorations';
 import {SearchArea, asSearchVee} from '../graphics/SearchArea';
+import {searchAreaSymbol, searchAreaVertex} from './unitSymbolPaints';
+import {setSecuritySymbolProvider} from '../core/securitySymbol';
 
 const context = {resolution: 100, measureText: (t: string) => t.length * 9} as unknown as PaintContext;
 
@@ -47,6 +50,10 @@ describe('the geometry', () => {
         expect(arms).toHaveLength(2);
         expect(arms[0]).toHaveLength(4);
         expect(arms[1]).toHaveLength(4);
+        // Both start at the vertex, and leave it at once on their own bearings: 2525E p484 draws
+        // the arrows meeting at a point, with no flat cap between them.
+        expect(arms[0][0]).toEqual(V[1]);
+        expect(arms[1][0]).toEqual(V[1]);
     });
 
     it('steps each arm rather than running it straight', () => {
@@ -74,7 +81,7 @@ describe('the geometry', () => {
          * which perpendicular that is depends on the order the three points were entered —
          * so a V drawn the other way round would have both steps cutting inward and the
          * arms crossing each other. Measured as the sign of the cross product at the arm's
-         * second waypoint.
+         * first waypoint after the vertex.
          *
          * **The arms are matched by index, not by identity** — and the first version of this
          * probe was not. It asked `coords[0] === arm[arm.length - 1]` to decide which tip an
@@ -194,5 +201,37 @@ describe('the paint', () => {
             return Math.hypot(tip[0] - left[0], tip[1] - left[1]);
         };
         expect(size(short)).toBeLessThan(size(long));
+    });
+});
+
+/**
+ * Field A, the tactical symbol indicator, is *"centred over point 1"*: the vertex, where the
+ * two arms meet.
+ */
+describe('field A sits on the vertex', () => {
+    afterEach(() => setSecuritySymbolProvider(undefined));
+
+    /** Mercator metres, so the check runs in the frame both renderers paint in. */
+    const mercator = ([lon, lat]: Position): ProjectedPosition => [
+        (lon * Math.PI * 6378137) / 180,
+        6378137 * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)),
+    ];
+
+    it.each([
+        ['opening east', [[10.4, 50.12], [10.0, 50.0], [10.4, 49.88]]],
+        ['opening north-west, drawn the other way round', [[-3.2, 40.5], [-3.0, 40.1], [-3.5, 40.3]]],
+        ['with arms of very different lengths', [[0.9, 0.1], [0.0, 0.0], [0.1, -0.4]]],
+    ] as [string, Position[]][])('%s', (_label, vee) => {
+        setSecuritySymbolProvider(() => 'unit');
+        const arms = armsOf(vee).map(arm => arm.map(mercator));
+        const vertex = mercator(vee[1]);
+
+        const feature = {geometry: {type: 'MultiLineString', coordinates: arms}, properties: {name: TacticalGraphicName.SearchArea}} as unknown as PaintFeature;
+        const placed = searchAreaSymbol(feature, context)!;
+        expect(placed).toBeDefined();
+        // Within ten metres of point 1 on arms tens of kilometres long: the arms are built on the
+        // ground and read back in Mercator, which agree locally but not exactly.
+        expect(Math.hypot(placed.at[0] - vertex[0], placed.at[1] - vertex[1])).toBeLessThan(10);
+        expect(searchAreaVertex(arms)).toEqual(placed.at);
     });
 });

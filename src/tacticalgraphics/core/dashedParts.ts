@@ -23,8 +23,9 @@ export const DASHED_PARTS: Readonly<Partial<Record<TacticalGraphicName, readonly
     [TacticalGraphicName.DirectionOfMainAttackFeint]: [2],
     // [outline]
     [TacticalGraphicName.Counterattack]: [0],
-    // [outline, by-fire bar, shaft, head]: the shaft and head are the only solid lines
-    [TacticalGraphicName.CounterattackByFire]: [0, 1],
+    // [outline, by-fire bar, shaft, head]: APP-06 340700 dashes the shaft too; the head is
+    // the one solid part, and it is filled. @see FILLED_PARTS
+    [TacticalGraphicName.CounterattackByFire]: [0, 1, 2],
     // [shaft, head, tail stroke, tail stroke]
     [TacticalGraphicName.Exploitation]: [2, 3],
     // [the line]: a coordinated fire line is dashed in every status (2525E 260200).

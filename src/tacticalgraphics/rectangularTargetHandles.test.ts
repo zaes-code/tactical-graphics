@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The rectangular target's two grips.
  *

@@ -74,7 +74,7 @@ export class Penetration extends TacticalGraphicsBase<PointGraphicOptions> {
         return this.asMultiPointFeature([frontLineEnd, coords[0], last]);
     }
 
-    generateLabels(base: Feature<LineString>, opts: PointGraphicOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts: PointGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature([base.geometry.coordinates[0]]);
     }
 

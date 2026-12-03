@@ -6,12 +6,14 @@
  */
 
 import type {Paint, PaintContext, PaintFeature, ProjectedPosition} from '../core/paint';
-import {HALO_WIDTH, LINE_WIDTH, fontStyle, getLabelHaloColor} from '../core/symbology';
+import {HALO_WIDTH, LINE_WIDTH, fontStyle, getDefaultLineColor, getLabelHaloColor} from '../core/symbology';
 import {amplifierText, lineColorOf, scaleOf, labelColorOf} from './paintFunctions';
 import {dateRangeLabel} from './midLabelLinePaints';
 import {passageLanePaint} from './mobilityPaints';
 import {midSegmentInView} from './viewFollow';
 import {labelGapPx} from './labelFit';
+import {resolveStandard} from '../core/standards';
+import {TacticalGraphicName} from '../core/type';
 
 type LinePaint = (feature: PaintFeature, context: PaintContext) => Paint[];
 
@@ -107,11 +109,17 @@ function pylonAt(anchor: ProjectedPosition, context: PaintContext): ProjectedPos
 }
 
 /**
+ * MIL-STD-2525E's color for the overhead wire's pylons, RGB 128,0,128 (p589: "Color: Purple"; its
+ * Example draws purple pylons on a black wire). APP-6(E) states no color (p626).
+ */
+export const OVERHEAD_WIRE_PYLON_2525E = '#800080';
+
+/**
  * Overhead wire (APP-06 282003): the run of wire, with a pylon at every anchor point.
  *
  * The symbol carries no amplifier box of any kind — the whole of it is line work — so this
  * paint reads nothing off the property bag and the dialog offers nothing beyond the
- * affiliation every graphic gets.
+ * affiliation every graphic gets. Drawn as MIL-STD-2525E's version, the pylons are purple.
  */
 export function overheadWirePaint(): LinePaint {
     return (feature, context) => {
@@ -121,9 +129,13 @@ export function overheadWirePaint(): LinePaint {
         if (!coords || coords.length < 2) return [];
 
         const stroke = {color: lineColorOf(feature), widthPx: LINE_WIDTH()};
+        const purple = resolveStandard(TacticalGraphicName.OverheadWire) === 'MIL-STD-2525E';
+        const pylons = purple ? {...stroke, color: OVERHEAD_WIRE_PYLON_2525E} : stroke;
+        // 2525E p589's Example strings a black wire between its purple pylons; APP-06 draws both green.
+        const wire = purple ? {...stroke, color: getDefaultLineColor()} : stroke;
         return [
-            {geometry: {type: 'LineString', coordinates: coords}, stroke},
-            {geometry: {type: 'MultiLineString', coordinates: coords.flatMap(at => pylonAt(at, context))}, stroke},
+            {geometry: {type: 'LineString', coordinates: coords}, stroke: wire},
+            {geometry: {type: 'MultiLineString', coordinates: coords.flatMap(at => pylonAt(at, context))}, stroke: pylons},
         ];
     };
 }
@@ -191,6 +203,9 @@ export function safeLaneOrGapPaint(): LinePaint {
         // The line work is the passage lane's own function, with its date-time group turned
         // off: this symbol shows the dates in the column instead, and drawing them twice on
         // one graphic is what sharing the paint is meant to prevent.
+        // MIL-STD-2525E p583 draws this as the passage lane draws, with W - W1 alone, upright, past
+        // PT 2 (the exit). APP-6(E) p615 stacks T, AM, W and W1 in a column beside the lane, below.
+        if (resolveStandard(TacticalGraphicName.SafeLaneOrGap) === 'MIL-STD-2525E') return passageLanePaint(true, 'exit')(feature, context);
         const lineWork = passageLanePaint(false)(feature, context);
 
         const lines = [

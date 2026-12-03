@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # 152100's half-drawn symbol is the symbol being drawn
  *

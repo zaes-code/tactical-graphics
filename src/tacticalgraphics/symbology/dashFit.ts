@@ -23,6 +23,7 @@
 
 import type {Paint, PaintContext, ProjectedGeometry, StrokeSpec} from '../core/paint';
 import {dashedPartsOf} from '../core/dashedParts';
+import {filledPartsOf} from '../core/filledParts';
 import type {TacticalGraphicName} from '../core/type';
 
 /**
@@ -136,12 +137,14 @@ export function withFittedDashes(paints: Paint[], context: PaintContext): Paint[
 }
 
 /**
- * Strokes the parts of a graphic's line work, dashing the ones `DASHED_PARTS` names.
+ * Strokes the parts of a graphic's line work, dashing the ones `DASHED_PARTS` names and
+ * filling the closed rings `FILLED_PARTS` names.
  *
  * `parts` are the generated `MultiLineString`'s lines from index `firstIndex` on, so a
  * paint that has already drawn the first few itself can hand over the rest. Returns at
- * most two marks, one solid and one dashed, each dropped when it would be empty.
- * @see DASHED_PARTS
+ * most two line marks, one solid and one dashed, each dropped when it would be empty, and
+ * then one filled polygon per filled part, outlined in the solid stroke.
+ * @see DASHED_PARTS, FILLED_PARTS
  */
 export function strokeParts(
     name: TacticalGraphicName | string,
@@ -150,18 +153,32 @@ export function strokeParts(
     firstIndex = 0,
 ): Paint[] {
     const dashed = dashedPartsOf(name);
-    if (!dashed.length) return parts.length ? [{geometry: {type: 'MultiLineString', coordinates: parts}, stroke}] : [];
+    const filled = filledPartsOf(name);
+    if (!dashed.length && !filled.length) return parts.length ? [{geometry: {type: 'MultiLineString', coordinates: parts}, stroke}] : [];
 
     const solid: ProjectedPositionLines = [];
     const broken: ProjectedPositionLines = [];
-    parts.forEach((part, i) => (dashed.includes(i + firstIndex) ? broken : solid).push(part));
+    const rings: ProjectedPositionLines = [];
+    parts.forEach((part, i) => {
+        const index = i + firstIndex;
+        if (filled.includes(index) && part.length >= 3) rings.push(closedRing(part));
+        else (dashed.includes(index) ? broken : solid).push(part);
+    });
 
     const out: Paint[] = [];
     if (solid.length) out.push({geometry: {type: 'MultiLineString', coordinates: solid}, stroke});
     if (broken.length) {
         out.push({geometry: {type: 'MultiLineString', coordinates: broken}, stroke: {...stroke, dashPx: [...PLANNED_DASH_PX]}});
     }
+    for (const ring of rings) out.push({geometry: {type: 'Polygon', coordinates: [ring]}, fill: {color: stroke.color}, stroke});
     return out;
+}
+
+/** `part` as a closed ring, its first point repeated at the end when the generator left it open. */
+function closedRing(part: [number, number][]): [number, number][] {
+    const first = part[0];
+    const last = part[part.length - 1];
+    return first[0] === last[0] && first[1] === last[1] ? part : [...part, first];
 }
 
 type ProjectedPositionLines = [number, number][][];

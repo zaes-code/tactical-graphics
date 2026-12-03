@@ -12,11 +12,10 @@ import {TacticalGraphicsManager} from './TacticalGraphicsManager';
 import {createTacticalGraphics} from './createTacticalGraphics';
 import {rememberAmplifierVisibility} from '../amplifierVisibility';
 import type {EditMode, TacticalGraphicsEngine} from '@zaes/tactical-graphics';
-import {clearAllGraphics} from './sampleGallery';
 // The sweep's grid, shared with the MapLibre view so both engines draw the same one.
 import {sampleFeatureCollection} from '../maplibre/sampleGallery';
-import {restoreTacticalGraphics, serializeTacticalGraphics} from './persistence';
-import {TacticalGraphicHostility, TacticalGraphicName, TacticalGraphicsConfigOptions} from '@zaes/tactical-graphics';
+import {restoreTacticalGraphics} from './persistence';
+import { TacticalGraphicName, TacticalGraphicsConfigOptions} from '@zaes/tactical-graphics';
 import {getSecurityOperationSymbolSize, setSecurityOperationSymbolSize} from './securityOperationSymbol';
 import {isEmpty} from '../../utils/isEmpty';
 import {readViewport, writeViewport} from '../mapViewport';
@@ -264,21 +263,6 @@ const OpenLayersMapComponent: React.FC<Props> = ({darkMode, graphicsSettings, on
         });
     }, [map, graphicsSettings]);
 
-    const handleDrawTacticalGraphic = () => {
-        setInteractionMode('drawing');
-        tacticalGraphicManager.current?.startDrawing(selectedShape.current);
-    };
-
-    const setSelectedShape = (value: TacticalGraphicName) => {
-        selectedShape.current = value;
-    };
-
-    const resetMap = () => {
-        if (!map) return;
-        tacticalGraphicManager.current?.renderingVectorSource.clear();
-        setInteractionMode('view');
-    };
-
     /**
      * Zooms the view to everything now on the map.
      *
@@ -315,57 +299,6 @@ const OpenLayersMapComponent: React.FC<Props> = ({darkMode, graphicsSettings, on
          * the risk of never settling.
          */
         if (passes > 1) requestAnimationFrame(() => fitToGraphics(passes - 1));
-    };
-
-    const drawSamples = (hostility?: TacticalGraphicHostility) => {
-        setInteractionMode('view');
-        engine.current?.restore(sampleFeatureCollection(hostility));
-    };
-
-    const clearAll = () => {
-        const mgr = tacticalGraphicManager.current;
-        if (!mgr) return;
-        clearAllGraphics(mgr);
-        setInteractionMode('view');
-    };
-
-    /**
-     * Writes every graphic on the map to a .geojson file.
-     *
-     * A downloaded file rather than localStorage on purpose: the question this answers
-     * is "what actually persisted?", and that is only answerable if you can open the
-     * thing and read it.
-     */
-    const exportGeoJson = () => {
-        const mgr = tacticalGraphicManager.current;
-        if (!mgr) return;
-        const snapshot = serializeTacticalGraphics(mgr);
-        const blob = new Blob([JSON.stringify(snapshot, null, 2)], {type: 'application/geo+json'});
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = 'tactical-graphics.geojson';
-        anchor.click();
-        URL.revokeObjectURL(url);
-    };
-
-    /** Replaces everything on the map with the graphics in `file`. */
-    const importGeoJson = async (file: File) => {
-        const mgr = tacticalGraphicManager.current;
-        if (!mgr) return;
-        setInteractionMode('view');
-        try {
-            const snapshot = JSON.parse(await file.text());
-            clearAllGraphics(mgr);
-            const {restored, failed} = restoreTacticalGraphics(mgr, snapshot);
-            if (failed.length) {
-                // eslint-disable-next-line no-console
-                console.warn(`Import: ${restored} restored, ${failed.length} failed.`, failed);
-            }
-        } catch (e) {
-            // eslint-disable-next-line no-console
-            console.error('Import failed — not readable as a tactical graphics GeoJSON.', e);
-        }
     };
 
     /**

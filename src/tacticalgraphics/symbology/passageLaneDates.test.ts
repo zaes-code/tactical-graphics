@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Passage lane: W W1 upright, past the entry end
  *

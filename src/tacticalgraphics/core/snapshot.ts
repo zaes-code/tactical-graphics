@@ -1,6 +1,7 @@
 import type {Feature, FeatureCollection, Geometry, Position} from 'geojson';
 import {editableStrikeBase, filedStrikeBase} from '../graphics/SafeDistanceZone';
 import {TacticalGraphicName} from './type';
+import {TacticalGraphicError} from './render';
 
 /**
  * # The saved-graphics file format, stated once for every renderer
@@ -84,10 +85,50 @@ export function snapshotVersionOf(snapshot: unknown): number {
  *
  * A reader that has to tell "an old file" from "a file with its stamp missing" asks this:
  * an axis arrow's base can be read either way, and its geometry says which. @see endsInWidthPoint
+ *
+ * **A whole number written as a string counts.** A hand-edited file, or one that passed through
+ * a tool that writes every value as text, carries `"3"`; reading that as "no version" read it as
+ * version 1, and a version 1 file has its four direction-of-attack arrows reversed on the way in.
+ * Any other string is still "no version".
  */
 export function declaredSnapshotVersion(snapshot: unknown): number | undefined {
     const declared = (snapshot as {tacticalGraphicsVersion?: unknown} | null | undefined)?.tacticalGraphicsVersion;
-    return typeof declared === 'number' && Number.isFinite(declared) ? declared : undefined;
+    if (typeof declared === 'number') return Number.isFinite(declared) ? declared : undefined;
+    if (typeof declared === 'string' && /^\s*\d+\s*$/.test(declared)) return Number(declared);
+    return undefined;
+}
+
+/**
+ * Thrown when a snapshot declares a version newer than this library reads.
+ *
+ * The version only moves when the file's structure does, so a newer file holds a shape this
+ * reader has no rule for. Reading it as the current one would draw it wrong without saying so,
+ * the way a version 1 file read as current reverses the direction-of-attack arrows. The error
+ * names both versions, so a host can ask for an update. A {@link TacticalGraphicError}, so a
+ * caller already catching those catches this too.
+ */
+export class UnsupportedSnapshotVersionError extends TacticalGraphicError {
+    constructor(
+        /** The version the file declared. */
+        public readonly version: number,
+        /** The newest version this library reads, {@link SNAPSHOT_VERSION}. */
+        public readonly supported: number = SNAPSHOT_VERSION,
+    ) {
+        super(
+            `This file is tactical graphics snapshot version ${version}, and this library reads up to version ${supported}. ` +
+                'Update @zaes/tactical-graphics to open it.',
+        );
+        this.name = 'UnsupportedSnapshotVersionError';
+    }
+}
+
+/**
+ * Throws {@link UnsupportedSnapshotVersionError} when the snapshot declares a version newer than
+ * {@link SNAPSHOT_VERSION}, and does nothing otherwise. Every restore calls it before reading.
+ */
+export function assertReadableSnapshotVersion(snapshot: unknown): void {
+    const declared = declaredSnapshotVersion(snapshot);
+    if (declared !== undefined && declared > SNAPSHOT_VERSION) throw new UnsupportedSnapshotVersionError(declared);
 }
 
 /** The name and standoff a base's description states, for the two functions below. */

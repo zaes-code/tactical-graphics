@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The two engines expose the same verbs
  *

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The multiple-strike safe distance zone (APP-06 272101) is filed with both rings' points.
  *

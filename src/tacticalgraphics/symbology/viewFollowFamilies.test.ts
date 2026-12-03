@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Labels on more line families follow the view
  *
@@ -60,7 +61,9 @@ describe('labels that follow the view, by family', () => {
     });
 
     it('air corridor: the leg name and the amplifier block', () => {
-        const {without, within} = painted(TacticalGraphicName.AirCorridor, {designation: 'ALPHA', width: 2000});
+        // The block sits above the first leg, so that leg is put out of the view.
+        const bent = {type: 'LineString', coordinates: [[-3, 0], [-2, 0], [3, 0]]};
+        const {without, within} = painted(TacticalGraphicName.AirCorridor, {designation: 'ALPHA', width: 2000}, bent);
         expect(without.some(t => t.text.includes('NAME') && !inView(t.at))).toBe(true);
         expect(within.some(t => t.text.includes('NAME') && inView(t.at))).toBe(true);
         expect(within.some(t => t.text.includes('AC') && !t.text.includes('NAME') && inView(t.at))).toBe(true);

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # What a double-click leaves behind
  *

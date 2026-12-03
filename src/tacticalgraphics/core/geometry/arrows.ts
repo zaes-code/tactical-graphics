@@ -1,6 +1,14 @@
 import {Feature, LineString, Point, Polygon, Position} from 'geojson';
 import * as turf from '../turf';
-import {getExtendedPoint, getPerpendicularPoint, project, reflectAcrossYAxis, unproject} from './primitives';
+import {
+    degreeDirectionToMercator,
+    getExtendedPoint,
+    getPerpendicularPoint,
+    mercatorScale,
+    project,
+    reflectAcrossYAxis,
+    unproject,
+} from './primitives';
 
 /**
  * Generate an arrow head at the end of a line
@@ -76,12 +84,22 @@ export function computeArrowheadPointsProjected(
     ];
 }
 
+/**
+ * A solid arrowhead `arrowSize` ground meters long, half as wide each side, with its point
+ * on `tip`. `dir` is a unit vector pointing outward, taken in degrees (lon, lat) the way
+ * every caller reads it off its own coordinates.
+ *
+ * Laid out in Web Mercator, so both are corrected to the tip's latitude first: the size by
+ * sec(latitude), the direction for Mercator's north-south stretch. Without that the head
+ * shrank by cos(latitude) and pointed off its line on a diagonal. Unchanged at the equator.
+ */
 export function createArrowHeadPolygon(
     tip: Position,
-    dir: Position,        // unit vector pointing *outward*
-    arrowSize: number,
+    dir: Position,
+    groundSize: number,
 ): Feature<Polygon> {
-    const [ux, uy] = dir;
+    const [ux, uy] = degreeDirectionToMercator(dir, tip[1]);
+    const arrowSize = groundSize * mercatorScale(tip[1]);
 
     let projectedTip = project(tip);
 
@@ -155,16 +173,30 @@ export const createDirectionOfMainAttackArrow = (baseCoords: Position[], size: n
     return [...arrowCoords, ...extendedArrow, arrowCoords[0]];
 }
 
-export const createDirectionOfFeintAttackArrow = (baseCoords: Position[], size: number,): Position[][] => {
+/**
+ * 140605's head and dashed chevron, `[head, chevron]`. The chevron is whole here; it is dashed
+ * when painted. @see DASHED_PARTS
+ *
+ * APP-6(E)'s Template draws a single open head with the dashed chevron one main-attack step ahead
+ * of it. FM 1-02.2 draws the main attack's double head (140602) with the dashed chevron one step
+ * further out, which `withMainHead` asks for. @see FEINT_CHEVRON_STEPS
+ */
+export const createDirectionOfFeintAttackArrow = (baseCoords: Position[], size: number, withMainHead = false): Position[][] => {
     let lastLinePoint = baseCoords[baseCoords.length - 1];
     let secondToLastLinePoint = baseCoords[baseCoords.length - 2];
 
     let lineBearing = turf.bearing(secondToLastLinePoint, lastLinePoint);
     let arrowCoords = computeArrowheadPoints(secondToLastLinePoint, lastLinePoint, size, 45);
+    const head = withMainHead ? createDirectionOfMainAttackArrow(baseCoords, size) : arrowCoords;
+    return [head, createExtendedArrow(arrowCoords, size * feintChevronSteps(withMainHead), lineBearing)];
+};
 
-    let mainAttackArrow = createDirectionOfMainAttackArrow(baseCoords, size);
-    // The chevron whole; it is dashed when painted. @see DASHED_PARTS
-    return [mainAttackArrow, createExtendedArrow(arrowCoords, size * 1.75, lineBearing)];
+/**
+ * How many main-attack steps out from the head 140605's dashed chevron sits: one past the single
+ * head, or one past 140602's outer chevron, which is itself one step out.
+ */
+export function feintChevronSteps(withMainHead: boolean): number {
+    return withMainHead ? 2 : 1;
 }
 
 export function getSearchArrowLine(base: Feature<Point>, centerPadding: number, arrowLength: number, arrowDepth: number): Position[] {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * A label that rides the outline is not fitted inside it.
  *

@@ -14,7 +14,6 @@ import {
     CircularAreaGraphicBase,
     RectangularTargetGraphicBase,
     EnvelopmentGraphicBase,
-    ContainGraphicBase,
         MissionTaskGraphicBase,
     TurnGraphicBase,
 } from './graphics/MissionTaskGraphicBase';
@@ -334,13 +333,18 @@ const ambush = (name: TacticalGraphicName, res: number, sizing: number) =>
         name,
     ).enableVertexDragging(3);
 
-// Contain draws the two ends of its arc rather than a center and an edge, so it needs
-// its own holder for the same reason envelopment and pursuit do. @see ContainGraphicBase
-const contain = (name: TacticalGraphicName, res: number) => {
-    const controller = new MissionTaskController(new ContainGraphicBase(name, res, res));
-    controller.editStretches = true;
-    return controller;
-};
+/*
+ * **Two clicks for the opening, and an optional third for the arrow's tail.** 151204's points
+ * are its shape, so it is a drawn line like ambush: each point a grip that moves only itself,
+ * and a double-click after the second ends the draw without the arrow. @see containPaint,
+ * minimumDrawClicks
+ */
+const contain = (name: TacticalGraphicName, res: number, sizing: number) =>
+    new LineGraphicController(
+        new RetrogradeTask(name, sizing * 20, res, asStyleFunction(getPaintFunction(name)!.graphic, name)),
+        drawClickCount(name) ?? 3,
+        name,
+    ).enableVertexDragging(3);
 
 /*
  * **Three clicks: the run's two ends, then the hook** — and then it edits exactly as the
@@ -990,9 +994,9 @@ const CONTROLLER_REGISTRY: Record<TacticalGraphicName, ControllerFactory> = {
     // [TacticalGraphicName.SeriesOfTargets]:             polygon,
 
     // ── Line target control measures + convoy ───────────────────────────────
-    [TacticalGraphicName.LinearTarget]:        line(2),
-    [TacticalGraphicName.FinalProtectiveFire]: line(2),
-    [TacticalGraphicName.LinearSmokeTarget]:   line(2),
+    [TacticalGraphicName.LinearTarget]:        line(),
+    [TacticalGraphicName.FinalProtectiveFire]: line(),
+    [TacticalGraphicName.LinearSmokeTarget]:   line(),
     // Excluded on purpose.
     /*
      * The convoys: `line(2)`, capped, because both plates define the symbol by exactly two

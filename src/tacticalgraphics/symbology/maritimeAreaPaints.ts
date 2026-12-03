@@ -275,7 +275,7 @@ export function axisAmplifierPaint(): AreaPaint {
         return [{
             geometry: {
                 type: 'Point',
-                coordinates: [(box.minX + box.maxX) / 2, box.minY - labelGapPx(AXIS_BLOCK_GAP_PX, scale) * context.resolution],
+                coordinates: [(box.minX + box.maxX) / 2, box.minY],
             },
             text: {
                 text: lines.join('\n'),
@@ -284,6 +284,9 @@ export function axisAmplifierPaint(): AreaPaint {
                 halo: {color: getLabelHaloColor(), widthPx: HALO_WIDTH},
                 align: 'center',
                 baseline: 'top',
+                // An offset rather than a moved anchor, so the gap shrinks with the text when
+                // the block is held to the name's size. @see withProportionateAmplifiers
+                offsetYPx: labelGapPx(AXIS_BLOCK_GAP_PX, scale),
                 scale,
                 kind: 'amplifier',
             },

@@ -22,7 +22,7 @@ export class FortifiedLine extends TacticalGraphicsBase {
      * so they were 15 px at whatever zoom the line happened to be drawn at and then
      * fixed in meters. @see Obstacle in AreaGraphic.ts
      */
-    generateGraphics(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<LineString> {
+    generateGraphics(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<LineString> {
         return this.asLineStringFeature(base.geometry.coordinates);
     }
 

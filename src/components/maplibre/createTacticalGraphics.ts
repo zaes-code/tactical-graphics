@@ -149,8 +149,11 @@ export function createTacticalGraphics(map: MapLibreMap, options: MapLibreEngine
         snapshot: () => renderer.snapshot(),
 
         restore(snapshot: FeatureCollection) {
+            // Read before clearing: a file refused outright (not a collection, or a newer
+            // version) throws here and leaves the map as it was.
+            const restored = restoreSnapshotGraphics(snapshot, resolutionOf(map));
             renderer.clear();
-            for (const {graphic, symbolId} of restoreSnapshotGraphics(snapshot, resolutionOf(map))) {
+            for (const {graphic, symbolId} of restored) {
                 /*
                  * **The saved `symbolId` is the graphic's identity, and it was being thrown
                  * away here.** `buildTacticalGraphic` mints a fresh `mlb-N`, so a graphic

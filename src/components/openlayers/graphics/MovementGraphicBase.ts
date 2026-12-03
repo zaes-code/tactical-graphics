@@ -1,5 +1,6 @@
 import Feature from 'ol/Feature';
 import {
+    advanceToContactStyleFunc,
     airCoordinatingCorridorStyleFunc,
     bridgeGraphicStyleFunc,
     createBaseFeature,
@@ -140,6 +141,11 @@ export class MovementGraphicBase implements LineGraphic {
         // gives every other one. @see DASHED_PARTS
         if (dashedPartsOf(name).length) {
             this.graphic.setStyle(asStyleFunction(movementGraphicPaint(), name));
+        }
+        // Advance to contact paints through the registry's painter too, for its filled bolt
+        // heads, and carries the host's unit symbol in its tail. @see advanceToContactStyleFunc
+        if (name === TacticalGraphicName.AdvanceToContact) {
+            this.graphic.setStyle(advanceToContactStyleFunc());
         }
 
         writeGraphicProperties([this.graphic, this.labels, this.handles, this.base], name, this.graphicLabels);

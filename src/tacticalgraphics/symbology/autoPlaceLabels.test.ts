@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Label moving is off by default, and off leaves every label at its doctrinal place
  *

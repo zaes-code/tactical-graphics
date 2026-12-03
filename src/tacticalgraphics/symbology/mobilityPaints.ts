@@ -39,16 +39,24 @@ const PASSAGE_LANE_LABEL_GAP_PX = 8;
  * The DTG used to read across the lane, with its own upright pass to keep it from
  * turning over. FM 1-02.2 Table 5-16 sets it level, so it is drawn upright on screen
  * and its clearance is measured along the lane instead.
+ *
+ * ## Which end
+ *
+ * `end` picks the end the dates sit past. The FM Template labels no points and draws them
+ * past the end the lane is entered from; MIL-STD-2525E p583 draws the same symbol as 290600
+ * with W - W1 past PT 2, the exit. @see safeLaneOrGapPaint
  */
-export function passageLanePaint(showDates = true): LinePaint {
+export function passageLanePaint(showDates = true, end: 'entry' | 'exit' = 'entry'): LinePaint {
     return (feature, context) => {
         const geometry = feature.geometry;
         if (geometry.type !== 'MultiLineString') return [];
         const center = geometry.coordinates[1];
         if (!center || center.length < 2) return [];
 
-        const [x1, y1] = center[0];
-        const [x2, y2] = center[1];
+        // Measured from the end the dates sit past, toward the other one.
+        const exit = end === 'exit';
+        const [x1, y1] = exit ? center[center.length - 1] : center[0];
+        const [x2, y2] = exit ? center[center.length - 2] : center[1];
         const dx = x2 - x1;
         const dy = y2 - y1;
 
@@ -62,7 +70,8 @@ export function passageLanePaint(showDates = true): LinePaint {
         const len = Math.hypot(dx, dy) || 1;
         const ux = dx / len;
         const uy = dy / len;
-        const tail = geometry.coordinates[2] ?? [];
+        // The splay at that end: sub-line [2] at the entry, [0] at the exit.
+        const tail = geometry.coordinates[exit ? 0 : 2] ?? [];
         let tailReachPx = 0;
         for (const p of [tail[0], tail[2]]) {
             if (!p) continue;

@@ -1,10 +1,11 @@
 import {TacticalGraphicsBase} from "./TacticalGraphicsBase";
-import {ARC_TIC_FRACTION, arcTicCount, START_POINT_DEGREES} from '../core/symbology';
+import {ARC_TIC_FRACTION, CONTAIN_TIC_COUNT, arcTicCount, START_POINT_DEGREES} from '../core/symbology';
 import {Feature, MultiLineString, MultiPoint, Point, GeometryCollection, Position} from "geojson";
 import {Coordinate, PointGraphicOptions, TacticalGraphicName} from "../core/type";
 import geometryService from "../core/GeometryService";
 import {toRadians} from "../core/math";
 import {frameFromAnchors} from "../core/anchors";
+import * as turf from '../core/turf';
 
 /**
  * The quarter turn between the aim of a contain and the line joining its arc's two
@@ -13,13 +14,6 @@ import {frameFromAnchors} from "../core/anchors";
  */
 const OPENING_QUARTER_TURN = 90;
 
-/**
- * How many radial tics 151204 draws: **ten full length plus one short beside the `C`**.
- *
- * Counted off the Template by the operator. @see Contain.tics for why the count is
- * a reading rather than a measurement.
- */
-const CONTAIN_TIC_COUNT = 11;
 
 /**
  * Half the gap the arc-and-arrowhead circles leave for their one-letter label,
@@ -290,6 +284,9 @@ export class Secure extends MissionTask {
     }
 }
 
+/** Contain's arrowhead length, as a share of the semicircle's radius: about what 2525E p488's Template draws. */
+const CONTAIN_HEAD_SHARE = 0.2;
+
 export class Contain extends MissionTask {
     name: string = TacticalGraphicName.Contain;
     /**
@@ -318,7 +315,8 @@ export class Contain extends MissionTask {
     private frame(base: Feature<any>, opts: PointGraphicOptions): {center: Position; rotation: number; size: number} {
         const coords = base.geometry?.coordinates;
         const anchored = Array.isArray(coords?.[0]);
-        const drawn = anchored ? frameFromAnchors(coords as Position[]) : undefined;
+        // Points 1 and 2 are the opening; point 3, where there is one, is the arrow's tail.
+        const drawn = anchored ? frameFromAnchors((coords as Position[]).slice(0, 2)) : undefined;
         if (drawn) {
             return {center: drawn.center, rotation: (drawn.angle * 180) / Math.PI + OPENING_QUARTER_TURN, size: drawn.size};
         }
@@ -338,7 +336,25 @@ export class Contain extends MissionTask {
         const upperArch = geometryService.createCircularArc(center, rotation, size, 90, 180 - gap, 100);
         const lowerArch = geometryService.createCircularArc(center, rotation, size, 180 + gap, 270, 100);
         const radialLineStrings = this.tics(center, rotation, size);
-        return this.asMultiLineStringFeature([upperArch, lowerArch, ...radialLineStrings]);
+        return this.asMultiLineStringFeature([upperArch, lowerArch, ...radialLineStrings, ...this.arrow(base, center, size)]);
+    }
+
+    /**
+     * The arrow from point 3 into the semicircle's centre, `[shaft, head]`, or nothing when the
+     * base has no point 3.
+     *
+     * 2525E p488 draws it from PT 3 to the centre with an open head and `ENY` in a break of its
+     * shaft; the paint cuts the break. Two points draw the semicircle alone, which is how the
+     * symbol is used when the enemy's direction is not shown. @see containPaint
+     */
+    private arrow(base: Feature<any>, center: Position, size: number): Position[][] {
+        const coords = base.geometry?.coordinates;
+        const tail = Array.isArray(coords?.[0]) && coords.length >= 3 ? (coords[2] as Position) : undefined;
+        if (!tail) return [];
+        const shaft = turf.distance(turf.point(tail), turf.point(center), {units: 'meters'});
+        if (!(shaft > 0)) return [];
+        const head = geometryService.computeArrowheadPoints(tail, center, Math.min(size * CONTAIN_HEAD_SHARE, shaft * 0.4), 30);
+        return [[tail, center], head];
     }
 
     /**
@@ -399,7 +415,8 @@ export class Contain extends MissionTask {
         const {center, rotation, size} = this.frame(base, opts);
         const coords = base.geometry?.coordinates;
         const drawn = Array.isArray(coords?.[0]) ? (coords as Position[]) : undefined;
-        if (drawn && drawn.length >= 2) return this.asMultiPointFeature([drawn[0], drawn[1]]);
+        // Point 3, where there is one, is the arrow's tail and a grip like the other two.
+        if (drawn && drawn.length >= 2) return this.asMultiPointFeature(drawn.slice(0, 3));
         return this.asMultiPointFeature([
             geometryService.translateCoordinates(center, size, toRadians(rotation + 90)),
             geometryService.translateCoordinates(center, size, toRadians(rotation + 270)),
@@ -462,7 +479,7 @@ export class CircularArea extends MissionTask {
         return this.asMultiLineStringFeature([upperArch]);
     }
 
-    generateLabels(base: Feature<Point>, opts: PointGraphicOptions): Feature<Point> {
+    generateLabels(base: Feature<Point>, _opts: PointGraphicOptions): Feature<Point> {
         let center = base.geometry.coordinates;
         return this.asPointFeature(center);
     };

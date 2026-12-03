@@ -320,7 +320,8 @@ export class TacticalGraphicsManager {
      */
     private openPaintFrame = (event: RenderEvent): void => {
         const state = event.frameState;
-        if (!state?.extent || !getAutoPlaceLabels()) return;
+        // Opened whether or not labels are placed: the decorations read the view too.
+        if (!state?.extent) return;
         const [minX, minY, maxX, maxY] = state.extent;
         let labels: globalThis.Map<string, Feature> | undefined;
         beginPaintFrame(

@@ -33,9 +33,6 @@ const build = (name: TacticalGraphicName, decorationSize: number): Feature => ({
     properties: {tacticalGraphic: {name, decorationSize}},
 });
 
-const meters = (a: Position, b: Position) =>
-    turf.distance(turf.point(a), turf.point(b), {units: 'meters'});
-
 /** How far the output strays from the drawn line — graphic and labels together. */
 function reach(name: TacticalGraphicName, decorationSize: number): number {
     const out = renderTacticalGraphic(build(name, decorationSize));

@@ -22,6 +22,7 @@
 import type {Paint, PaintContext, PaintFeature} from '../core/paint';
 import {fontStyle, formatAltitude} from '../core/symbology';
 import {TacticalGraphicName, getLabel} from '../core/type';
+import {resolveStandard} from '../core/standards';
 import {textWidth} from './decorations';
 import {getFullLabel, halo, scaleOf, labelColorOf, legibleDesignation} from './paintFunctions';
 import {fitLabelScale} from './labelFit';
@@ -165,6 +166,15 @@ function fitScale(feature: PaintFeature, context: PaintContext, widest: number):
 }
 
 /**
+ * Whether the zone's times come before its altitudes. 2525E p504 and APP-06 p499 print the weapons free
+ * zone's block TIME FROM, TIME TO, MIN ALT, MAX ALT; FM 1-02.2 gives it the shared zone order, altitudes
+ * first, the order the other zones use (R-012).
+ */
+function timesLead(name: TacticalGraphicName): boolean {
+    return name === TacticalGraphicName.WeaponsFreeZone && resolveStandard(name) !== 'FM 1-02.2';
+}
+
+/**
  * The twelve air-coordinating zones: the doctrinal prefix over the operator's
  * designation, a blank line, then whichever of the four altitude and time lines are
  * set.
@@ -181,10 +191,13 @@ export function airCoordinatingAreaLabelPaint(name: TacticalGraphicName): AirPai
         // The altitudes and times are reference detail and go as a unit, the way the
         // corridor's information block does. The names above are the graphic's own.
         if (!feature.hideAmplifiers) {
-            if (props.minAltitude) values.push(column('MIN ALT:', formatAltitude(props.minAltitude, props.altitudeDatum)));
-            if (props.maxAltitude) values.push(column('MAX ALT:', formatAltitude(props.maxAltitude, props.altitudeDatum)));
-            if (props.startDate) values.push(column('TIME FROM:', props.startDate));
-            if (props.endDate) values.push(column('TIME TO:', props.endDate));
+            const altitudes: string[] = [];
+            const times: string[] = [];
+            if (props.minAltitude) altitudes.push(column('MIN ALT:', formatAltitude(props.minAltitude, props.altitudeDatum)));
+            if (props.maxAltitude) altitudes.push(column('MAX ALT:', formatAltitude(props.maxAltitude, props.altitudeDatum)));
+            if (props.startDate) times.push(column('TIME FROM:', props.startDate));
+            if (props.endDate) times.push(column('TIME TO:', props.endDate));
+            values.push(...(timesLead(name) ? [...times, ...altitudes] : [...altitudes, ...times]));
         }
 
         /*
@@ -228,8 +241,10 @@ export function airspaceCoordinationAreaLabelPaint(name: TacticalGraphicName): A
         const detail = !feature.hideAmplifiers;
         if (detail && props.minAltitude) values.push(column('MIN ALT:', formatAltitude(props.minAltitude, props.altitudeDatum)));
         if (detail && props.maxAltitude) values.push(column('MAX ALT:', formatAltitude(props.maxAltitude, props.altitudeDatum)));
-        // `GRID Y - Yn` with no colon, as 2525E 240101-240103 print it beside `EFF W - W1`.
-        if (detail && props.grid) values.push(column('GRID', props.grid));
+        const words = acaWords(name);
+        const word = (label: string, value: string) => (label ? column(label, value) : value);
+        // `GRID Y - Yn` with no colon, as 2525E 240101-240103 print it beside `EFF W - W1`. @see acaWords
+        if (detail && props.grid) values.push(word(words.grid, props.grid));
         // The effective time is the two date-time groups joined, and it **replaces** any
         // `eff` the caller set rather than falling back to it: the OpenLayers dispatcher
         // assigns `labels.eff = dateLabel` before calling the style, so an `eff` typed by
@@ -237,11 +252,22 @@ export function airspaceCoordinationAreaLabelPaint(name: TacticalGraphicName): A
         // block on any graphic carrying one, which widened it, which tightened the
         // fit-to-polygon cap — visible in the gallery as an ACA whose designation shrank.
         const effective = dateRange(props.startDate, props.endDate);
-        if (detail && effective) values.push(column('EFF', effective));
+        if (detail && effective) values.push(word(words.effective, effective));
 
         // With a prefix, `identifier` is never empty, so the first name line is the one carrying it.
         return labelBlock(names, values, feature, context, true, getLabel(name).trim());
     };
+}
+
+/**
+ * The words an airspace coordination area prints before its grid and its effective time, as the
+ * resolved standard prints them. MIL-STD-2525E prints `GRID` and `EFF` on all three (pp548-549).
+ * APP-6(E) prints neither on the irregular area's Template (p550), and `Grids` and `EFF:` on the
+ * rectangle and circle (pp551-552). An empty word prints the value alone.
+ */
+function acaWords(name: TacticalGraphicName): {grid: string; effective: string} {
+    if (resolveStandard(name) !== 'APP-6(E)') return {grid: 'GRID', effective: 'EFF'};
+    return name === TacticalGraphicName.AirSpaceCoordinationAreaIrregular ? {grid: '', effective: ''} : {grid: 'Grids', effective: 'EFF:'};
 }
 
 /** The two date-time groups as one line — "start - end", or whichever is set. */

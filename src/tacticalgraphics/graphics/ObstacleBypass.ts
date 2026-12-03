@@ -50,7 +50,7 @@ export class ObstacleBypass extends TacticalGraphicsBase {
         this.name = tacticalGraphicName;
     }
 
-    generateGraphics(base: Feature<LineString>, opts?: IBaseGraphicOptions): Feature<MultiLineString> {
+    generateGraphics(base: Feature<LineString>, _opts?: IBaseGraphicOptions): Feature<MultiLineString> {
         const c = base.geometry.coordinates;
         if (c.length < 3) return this.asMultiLineStringFeature([c]);
 

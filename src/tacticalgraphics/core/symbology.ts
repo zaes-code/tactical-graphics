@@ -549,7 +549,6 @@ export const RADIUS_GRAPHICS: ReadonlySet<TacticalGraphicName> = new Set([
     TacticalGraphicName.BlueKillBoxCircular,
     TacticalGraphicName.CallForFireZoneCircular,
     TacticalGraphicName.CensorZoneCircular,
-    TacticalGraphicName.Contain,
     TacticalGraphicName.Control,
     TacticalGraphicName.CordonAndSearch,
     TacticalGraphicName.CriticalFriendlyZoneCircular,
@@ -578,6 +577,9 @@ export const RADIUS_GRAPHICS: ReadonlySet<TacticalGraphicName> = new Set([
     // APP-06 200300: its Template letters `AM` with `RADIUS (m)` written along the arrow,
     // so the radius is an amplifier the symbol carries and not only a drag read-out.
     TacticalGraphicName.NoAttackZone,
+    // APP-06 Table 8-16, 242703: "requires one (1) anchor point and a radius ... The radius
+    // defines the size". Its rectangular sibling offers its width the same way.
+    TacticalGraphicName.PsyOpsZoneCircular,
     TacticalGraphicName.WeaponSensorRangeFanCircular,
     TacticalGraphicName.WeaponSensorRangeFanSector,
 ]);
@@ -616,8 +618,7 @@ const SIZE_READOUT_ONLY: ReadonlySet<TacticalGraphicName> = new Set([
     TacticalGraphicName.CordonAndKnock,
     TacticalGraphicName.Deny,
     TacticalGraphicName.Locate,
-    TacticalGraphicName.PsyOpsZoneCircular,
-    // The target build-up, target value and zone of responsibility circles left this list:
+    // The PsyOps circle and the target build-up, target value and zone of responsibility circles left this list:
     // their plates letter AM along a RADIUS (M) arrow, so the radius is an
     // amplifier and they are in RADIUS_GRAPHICS with the rest of their family.
     /*
@@ -742,6 +743,15 @@ export function ratioLockedLabelScale(graphicSize: number | undefined, drawingRe
  * when the label sits due east.
  */
 export const CAP_HEIGHT_FRACTION = 0.72;
+
+/**
+ * How many radial tics 151204 draws: **ten full length plus one short beside the `C`**.
+ *
+ * Counted off the Template by the operator. The paint finds the middle one and the arrow by
+ * this count, so the generator and the paint share it. @see Contain.tics for why the count is
+ * a reading rather than a measurement.
+ */
+export const CONTAIN_TIC_COUNT = 11;
 
 /**
  * Tic length on the arc mission tasks, as a fraction of the graphic's radius.
@@ -1471,7 +1481,10 @@ export function drawsCentreToEdge(name: TacticalGraphicName): boolean {
  * contain and each of the others needs its own plate read before it moves. Ambush is the one
  * to look at first — 141700 makes point 1 the arrowhead's tip.
  */
-const DRAWN_END_TO_END = new Set<TacticalGraphicName>([TacticalGraphicName.Contain]);
+const DRAWN_END_TO_END = new Set<TacticalGraphicName>([
+    // 151204 contain is drawn point by point now, its two clicks still the opening's two ends,
+    // with an optional third for the arrow's tail. @see OPTIONAL_LAST_CLICK
+]);
 
 export function drawsEndToEnd(name: TacticalGraphicName): boolean {
     return DRAWN_END_TO_END.has(name);
@@ -1532,6 +1545,9 @@ const DRAW_CLICKS: Partial<Record<TacticalGraphicName, number>> = {
      * @see squareOntoBisector, ambushAnchors
      */
     [TacticalGraphicName.Ambush]: 3,
+    // Two clicks for the opening's ends; a third, which may be skipped, for the arrow's tail.
+    // @see OPTIONAL_LAST_CLICK
+    [TacticalGraphicName.Contain]: 3,
     [TacticalGraphicName.Turn]: 3,
     [TacticalGraphicName.TacticalTurn]: 3,
     [TacticalGraphicName.Envelopment]: 3,
@@ -1639,6 +1655,22 @@ export function statesShapeAsRangeBands(name: TacticalGraphicName): boolean {
 /** @see DRAW_CLICKS */
 export function drawClickCount(name: TacticalGraphicName): number | undefined {
     return DRAW_CLICKS[name];
+}
+
+/**
+ * The graphics whose **last click may be left out**: the draw ends by itself on the full count,
+ * and a double-click or Enter one click short of it ends it too.
+ *
+ * 151204 contain is the one. 2525E p488 draws an arrow from PT 3 into the semicircle's centre
+ * with `ENY` in a break of its shaft; the semicircle stands without it, so two clicks draw the
+ * semicircle alone and a third adds the arrow.
+ */
+const OPTIONAL_LAST_CLICK = new Set<TacticalGraphicName>([TacticalGraphicName.Contain]);
+
+/** The fewest clicks this graphic's draw may finish on. @see OPTIONAL_LAST_CLICK */
+export function minimumDrawClicks(name: TacticalGraphicName): number | undefined {
+    const clicks = DRAW_CLICKS[name];
+    return clicks !== undefined && OPTIONAL_LAST_CLICK.has(name) ? clicks - 1 : clicks;
 }
 
 /**

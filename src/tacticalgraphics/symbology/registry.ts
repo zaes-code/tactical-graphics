@@ -69,7 +69,7 @@ import {searchAreaPaint} from './searchAreaPaints';
 import {airfieldPaint, airfieldPointLabelPaint, airfieldPointPaint} from './airfieldPaints';
 import {boundaryPaint, rangeFanLabelPaint} from './boundaryPaints';
 import {securityOperationPaint} from './securityPaints';
-import {battlePositionPaint, strongPointPaint, unexplodedOrdnanceAreaPaint} from './echelonPaints';
+import {baseOutlinePaint, battlePositionPaint, strongPointPaint, unexplodedOrdnanceAreaPaint} from './echelonPaints';
 import {exfiltratePaint, reliefInPlacePaint, turnPaint} from './routedTaskPaints';
 import {coordinatedFireLinePaint, engineerWorkLinePaint, munitionFlightPathPaint} from './midLabelLinePaints';
 import {arrowheadedLinePaint, forwardLineOfOwnTroopsPaint, lineOfContactPaint} from './scallopPaints';
@@ -117,6 +117,7 @@ import {
     positionAreaArtilleryLabelPaint,
     smokeObscurantLabelPaint,
     zoneLabelPaint,
+    baseLabelPaint,
 } from './areaLabelPaints';
 import {
     encirclementPaint,
@@ -131,6 +132,7 @@ import {
 } from './areaPaints';
 import {
     arcMissionTaskPaint,
+    containPaint,
     areaFillPaint,
     areaOutlinePaint,
     defaultLinePaint,
@@ -158,7 +160,6 @@ export interface GraphicPainters {
  * @see missionTaskLetterScale
  */
 const ARC_MISSION_TASKS: readonly TacticalGraphicName[] = [
-    TacticalGraphicName.Contain,
     TacticalGraphicName.Control,
     TacticalGraphicName.CordonAndKnock,
     TacticalGraphicName.CordonAndSearch,
@@ -501,6 +502,8 @@ function areaLabelPainterFor(name: TacticalGraphicName) {
     if (ZONE_GRAPHICS_IRREGULAR.includes(name)) return zoneLabelPaint(name, true);
     if (STACK_LABEL_GRAPHICS.includes(name)) return areaLabelStackPaint(name);
     if (name === TacticalGraphicName.ObstacleFreeArea) return areaLabelStackPaint(name, {before: ['FREE']});
+    // 120500 / 120600: T, H and W - W1 stacked, ENY on the flanks. @see baseLabelPaint
+    if (name === TacticalGraphicName.BaseCamp || name === TacticalGraphicName.GuerrillaBase) return baseLabelPaint(name);
     // Its plate names the enclosure under the shape and offers no designation box, so there
     // is nothing to type and the default centred label had nothing to draw.
     if (name === TacticalGraphicName.AirheadLine) return belowShapeLiteralPaint('AIRHEAD LINE');
@@ -817,8 +820,8 @@ function buildRegistry(): Partial<Record<TacticalGraphicName, GraphicPainters>> 
         // One hatched fill under an affiliation-colored outline. The literal is the
         // symbol's own, not a designation: both plates print it and neither offers a T.
         [TacticalGraphicName.LimitedAccessArea]: {
-            graphic: limitedAccessAreaPaint(),
-            label: sectorModifierLabelPaint({literal: 'LAA'}),
+            graphic: limitedAccessAreaPaint({hatchIsLineWork: true}),
+            label: sectorModifierLabelPaint({literal: 'LAA', withDates: true}),
         },
         [TacticalGraphicName.NoFireAreaCircular]: {graphic: limitedAccessAreaPaint()},
         [TacticalGraphicName.NoFireAreaIrregular]: {graphic: limitedAccessAreaPaint()},
@@ -839,6 +842,10 @@ function buildRegistry(): Partial<Record<TacticalGraphicName, GraphicPainters>> 
 
     for (const name of DEFAULT_AREA_GRAPHICS) {
         registry[name] = {graphic: areaOutlinePaint(name)};
+    }
+    // Field B breaks the outline at the bottom, under the standard that boxes it. @see baseOutlinePaint
+    for (const name of [TacticalGraphicName.BaseCamp, TacticalGraphicName.GuerrillaBase]) {
+        registry[name] = {graphic: baseOutlinePaint(name)};
     }
 
     for (const name of WIRE_OBSTACLE_GRAPHICS) {
@@ -1058,6 +1065,9 @@ function buildRegistry(): Partial<Record<TacticalGraphicName, GraphicPainters>> 
         registry[name] = {graphic: turnPaint(getLabel(name)), label: missionTaskLabelPaint(name)};
     }
     registry[TacticalGraphicName.ReliefInPlace] = {graphic: reliefInPlacePaint('RIP')};
+    // Contain is a drawn line of two or three points, so its paint reads the centre, the letter's
+    // place and the optional arrow off its own line work and draws the letter itself. @see containPaint
+    registry[TacticalGraphicName.Contain] = {graphic: containPaint()};
     // **One paint for both.** 343700 and 343800 are the same construction and the letter is
     // the only difference, so the label has to be set the same way too: the infiltration
     // used `fixedLetterPaint` at the label span's midpoint, which put `IN` somewhere the

@@ -26,6 +26,7 @@ import {
     getPaintFunction,
     listTacticalGraphicNames,
     resetTacticalGraphicsConfig,
+    standardProperties,
     TacticalGraphicName,
 } from '@zaes/tactical-graphics';
 import type {PaintContext, PaintFeature, ProjectedPosition} from '@zaes/tactical-graphics';
@@ -93,13 +94,16 @@ function openLayersTexts(name: TacticalGraphicName): string[] {
         .filter(Boolean);
 }
 
-/** What the shared registry says, which is what MapLibre renders. */
+/**
+ * What the shared registry says, which is what MapLibre renders. MapLibre hands each painter the
+ * configured standard's version of the properties (`paintGraphic`), so this does too.
+ */
 function registryTexts(name: TacticalGraphicName): string[] {
     const paint = getPaintFunction(name)?.label;
     if (!paint) return [];
     const feature = {
         geometry: {type: 'Point', coordinates: [0, 0]},
-        properties: {name, ...BAG},
+        properties: standardProperties(name, {name, ...BAG}),
         ring: RING,
         bounds: {minX: -HALF, minY: -HALF, maxX: HALF, maxY: HALF},
     } as unknown as PaintFeature;

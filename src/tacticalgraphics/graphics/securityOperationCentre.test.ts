@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Where a cover, guard or screen turns and scales from
  *

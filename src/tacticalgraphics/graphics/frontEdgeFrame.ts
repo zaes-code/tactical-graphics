@@ -67,15 +67,19 @@ export function frontEdgeFromAnchors(coords: Position[] | undefined): FrontEdgeF
 
     const edgeBearing = turf.bearing(turf.point(one), turf.point(two));
     const frontMid = turf.destination(turf.point(one), height / 2, edgeBearing, {units: 'meters'});
+    // The edge's bearing where the axis meets it. Away from the equator a geodesic's bearing
+    // turns along its length, so point 1's bearing would tilt the axis off square and the arms,
+    // offset from it, would miss points 1 and 2 (about 110 m on a 40 km opening at 60° N).
+    const midBearing = turf.bearing(frontMid, turf.point(two));
 
     // The rear's component across the edge — its magnitude is the length, its sign the side.
     const reach = turf.distance(frontMid, turf.point(rear), {units: 'meters'});
     const toRear = turf.bearing(frontMid, turf.point(rear));
-    const across = reach * Math.sin((toRear - edgeBearing) * RADIANS);
+    const across = reach * Math.sin((toRear - midBearing) * RADIANS);
     if (!Number.isFinite(across) || across === 0) return undefined;
 
     const side = Math.sign(across) || 1;
-    const rearMid = turf.destination(frontMid, Math.abs(across), edgeBearing + side * 90, {
+    const rearMid = turf.destination(frontMid, Math.abs(across), midBearing + side * 90, {
         units: 'meters',
     });
 

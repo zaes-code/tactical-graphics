@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # APP-06 240804 — rectangular target, single target (AEGIS only)
  *

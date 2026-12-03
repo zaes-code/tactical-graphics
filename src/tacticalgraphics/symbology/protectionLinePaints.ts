@@ -20,10 +20,12 @@ import type {Paint, PaintContext, PaintFeature, ProjectedPosition} from '../core
 import {HALO_WIDTH, LINE_WIDTH, fontStyle, getLabelHaloColor} from '../core/symbology';
 import { TacticalGraphicMineType, TacticalGraphicName} from '../core/type';
 import {getFullSizeDecorations} from '../core/config';
+import {resolveStandard} from '../core/standards';
 import {MINE_GLYPH_GAP_PX, mineGlyph, mineGlyphExtent, mineGlyphPitch} from './minePaints';
 import {labelGapPx} from './labelFit';
 import {
     DECORATION_MIN_PX,
+    appendAll,
     endFrame,
     endMarkScale,
     offsetAbove,
@@ -38,6 +40,7 @@ import {
     PLANNED_DASH_PX,
     amplifierDash,
     amplifierText,
+    affiliationColorOf,
     lineColorOf,
     plannedStatusRing,
     scaleOf,
@@ -238,7 +241,7 @@ function minelineMines(
  * ends carry `ENY` when the mineline is the enemy's and stay bare otherwise. They sit
  * beyond the ends and level with the line — `[N] — [Modifier 1] — [N]` is one row.
  */
-export function minelinePaint(name: TacticalGraphicName): ProtectionPaint {
+export function minelinePaint(_name: TacticalGraphicName): ProtectionPaint {
     return (feature, context) => {
         const path = drawnPath(feature);
         if (path.length < 2) return [];
@@ -255,8 +258,13 @@ export function minelinePaint(name: TacticalGraphicName): ProtectionPaint {
         if (mines) {
             // Each mine turned to the line where it sits, its arrow (if any) across it.
             // @see MineGlyphFrame
+            // A mine off the view is not drawn: its gap in the line is off the view too.
+            // @see PaintContext.decorationBounds
+            const bounds = context.decorationBounds;
+            const reach = mines.radius * 3;
             mines.centers.forEach((center, i) => {
-                paints.push(...mineGlyph(center, mines.radius, type, color, context.resolution, {along: mines.tangents[i], arrowAcross: true}));
+                if (bounds && (center[0] < bounds.minX - reach || center[0] > bounds.maxX + reach || center[1] < bounds.minY - reach || center[1] > bounds.maxY + reach)) return;
+                appendAll(paints, mineGlyph(center, mines.radius, type, color, context.resolution, {along: mines.tangents[i], arrowAcross: true}));
             });
         }
 
@@ -494,7 +502,15 @@ export function mineClusterPaint(): ProtectionPaint {
  * Taken off the template, where the wire between the two anchor points measures one unit.
  */
 const TRIP_WIRE_STEM: readonly ProjectedPosition[] = [[0, 0.99], [0, -0.74]];
-const TRIP_WIRE_TAIL: readonly ProjectedPosition[] = [[0, -0.74], [0.24, -1.04], [0.61, -1.22]];
+/**
+ * The stake's foot: a quarter circle leaving the stem straight down and ending level, toward point 2.
+ * The template's two chords from (0, -0.74) to (0.61, -1.22) trace the same turn.
+ */
+const TRIP_WIRE_TAIL_RADIUS = 0.5;
+const TRIP_WIRE_TAIL: readonly ProjectedPosition[] = Array.from({length: 9}, (_, i): ProjectedPosition => {
+    const a = Math.PI - (i / 8) * (Math.PI / 2);
+    return [TRIP_WIRE_TAIL_RADIUS + TRIP_WIRE_TAIL_RADIUS * Math.cos(a), -0.74 - TRIP_WIRE_TAIL_RADIUS * Math.sin(a)];
+});
 const TRIP_WIRE_BAR: readonly ProjectedPosition[] = [[-0.44, 0.65], [0.51, 0.65]];
 
 /**
@@ -506,7 +522,9 @@ const TRIP_WIRE_BAR: readonly ProjectedPosition[] = [[-0.44, 0.65], [0.51, 0.65]
  * used, this is not part of it"*, so nothing is drawn there.
  */
 export function tripWirePaint(): ProtectionPaint {
+    const tripWire2525E = tripWire2525EPaint();
     return (feature, context) => {
+        if (resolveStandard(TacticalGraphicName.TripWire) === 'MIL-STD-2525E') return tripWire2525E(feature, context);
         const path = drawnPath(feature);
         if (path.length < 2) return [];
 
@@ -549,6 +567,43 @@ export function tripWirePaint(): ProtectionPaint {
             stroke,
         });
         return paints;
+    };
+}
+
+/** Clear space between MIL-STD-2525E's trip wire and the foot of its `t`, in screen pixels. */
+const TRIP_WIRE_LETTER_GAP_PX = 4;
+
+/**
+ * MIL-STD-2525E's trip wire (p588): a straight line from point 1 to point 2 with a lowercase `t`
+ * printed above its middle, in the color of the standard identity ("trip wire colour shall match the
+ * standard identity"), not the obstacle green APP-6(E) draws its stake glyph in. The mine at the end
+ * is the Example's, not part of the symbol, as under APP-6(E).
+ */
+function tripWire2525EPaint(): ProtectionPaint {
+    return (feature, context) => {
+        const path = drawnPath(feature);
+        if (path.length < 2) return [];
+        const a = path[0];
+        const b = path[path.length - 1];
+        const color = affiliationColorOf(feature);
+        const scale = scaleOf(feature, context);
+        const middle: ProjectedPosition = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        return [
+            {geometry: {type: 'LineString', coordinates: [a, b]}, stroke: {color, widthPx: LINE_WIDTH(), dashPx: amplifierDash(feature)}},
+            {
+                geometry: {type: 'Point', coordinates: offsetAbove(middle, a, b, context.resolution, labelGapPx(TRIP_WIRE_LETTER_GAP_PX, scale))},
+                text: {
+                    text: 't',
+                    font: fontStyle,
+                    fill: color,
+                    halo: {color: getLabelHaloColor(), widthPx: HALO_WIDTH},
+                    rotation: uprightRotation(a, b),
+                    align: 'center',
+                    baseline: 'bottom',
+                    scale,
+                },
+            },
+        ];
     };
 }
 

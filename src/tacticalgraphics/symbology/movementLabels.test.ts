@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A movement label reads forward, and stops growing
  *

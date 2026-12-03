@@ -25,6 +25,9 @@ import {
 import {screenSizedArrowHead, textWidth, uprightRotation} from './decorations';
 import {letterGapClearance, letterInGapScale} from './labelFit';
 import {lineColorOf, scaleOf, labelColorOf, missionTaskLetterClearance, missionTaskLetterInGapScale} from './paintFunctions';
+import {resolveStandard} from '../core/standards';
+import {MIN_LEGIBLE_TEXT_PX} from '../core/config';
+import {TacticalGraphicName} from '../core/type';
 
 type TaskPaint = (feature: PaintFeature, context: PaintContext) => Paint[];
 
@@ -186,6 +189,19 @@ export function reliefInPlacePaint(label: string): TaskPaint {
         const scale = routedLetterScale(feature, context, label, segLen);
         const line = (c: ProjectedPosition[]): Paint => ({geometry: {type: 'LineString', coordinates: c}, stroke});
         if (scale === 0) return [line(top), ...coords.slice(1, 5).map(line)];
+
+        // 2525E and APP-6(E) set RIP inside the U, between the legs; FM 1-02.2 breaks the arriving leg for it.
+        if (resolveStandard(TacticalGraphicName.ReliefInPlace) !== 'FM 1-02.2') {
+            const other = coords[2];
+            const center: ProjectedPosition = [(p1[0] + p2[0] + other[0][0] + other[1][0]) / 4, (p1[1] + p2[1] + other[0][1] + other[1][1]) / 4];
+            // Held to half the space between the legs, so the letters never touch them.
+            const between = Math.hypot(other[0][0] - p2[0], other[0][1] - p2[1]) / context.resolution;
+            const fitted = Math.min(scale, (between * 0.5) / RATIO_LOCKED_LABEL_FONT_PX);
+            const legs = coords.slice(0, 5).map(line);
+            // Too narrow a U to hold legible letters draws the legs alone, as the gap version does.
+            if (RATIO_LOCKED_LABEL_FONT_PX * fitted < MIN_LEGIBLE_TEXT_PX) return legs;
+            return [...legs, amplifier(feature, center, label, RATIO_LOCKED_LABEL_FONT, fitted, uprightRotation(p1, p2))];
+        }
 
         const halfGapPx = textWidth(context, label, RATIO_LOCKED_LABEL_FONT, scale) / 2 + routedLetterClearance(scale);
         const gapRatio = (halfGapPx * context.resolution) / segLen;

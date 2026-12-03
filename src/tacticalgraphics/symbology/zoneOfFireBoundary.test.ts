@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * APP-06 242600 zone of fire, Note 2: the boundary *"shall be able to be switched off leaving
  * only the label and T visible"*. Both engines paint through the shared registry entry; the

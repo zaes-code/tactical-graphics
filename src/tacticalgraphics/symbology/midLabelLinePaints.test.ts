@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The munition flight path's "MFP", in the gap cut for it
  *

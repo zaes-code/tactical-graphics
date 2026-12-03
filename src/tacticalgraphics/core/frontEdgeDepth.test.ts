@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A synthesised three-point base is as deep as it is long
  *

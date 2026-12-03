@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {readFileSync} from 'fs';
 import {join} from 'path';
 import {GRAPHIC_CATEGORIES} from './categories';
@@ -318,11 +319,11 @@ describe('graphic specifications', () => {
         expect(getSpecifications(name)).toEqual(expect.arrayContaining([TacticalGraphicSpecification.FM1_02_2, TacticalGraphicSpecification.APP6]));
     });
 
-    it('puts 289 graphics in MIL-STD-2525E and leaves 35 out', () => {
-        // The 35 are pinned in specifications.ts; this holds the totals still so a graphic
+    it('puts 288 graphics in MIL-STD-2525E and leaves 36 out', () => {
+        // The 36 are pinned in specifications.ts; this holds the totals still so a graphic
         // added without checking 2525E's table shows up as a changed count.
-        expect(listNamesBySpecification(TacticalGraphicSpecification.MIL_STD_2525)).toHaveLength(289);
-        expect(names.filter((n) => !hasSpecification(n, TacticalGraphicSpecification.MIL_STD_2525))).toHaveLength(35);
+        expect(listNamesBySpecification(TacticalGraphicSpecification.MIL_STD_2525)).toHaveLength(288);
+        expect(names.filter((n) => !hasSpecification(n, TacticalGraphicSpecification.MIL_STD_2525))).toHaveLength(36);
         // Every uncoded FM-only graphic is outside 2525, and kill zone, coded 242800, is in it.
         for (const name of FM_ONLY_GRAPHICS.filter((n) => n !== TacticalGraphicName.KillZone)) {
             expect(hasSpecification(name, TacticalGraphicSpecification.MIL_STD_2525)).toBe(false);

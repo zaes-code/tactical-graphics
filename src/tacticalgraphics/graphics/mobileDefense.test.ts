@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # 152800's three anchor points
  *

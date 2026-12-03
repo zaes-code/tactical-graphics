@@ -12,6 +12,7 @@ import {
     getAutoPlaceLabels,
     hatchTileSegments,
     placeAreaLabel,
+    standardProperties,
     takeLabels,
     withClearance,
     withFadedPaints,
@@ -335,7 +336,8 @@ export function toPaintFeature(feature: FeatureLike, name?: TacticalGraphicName)
 
     return {
         geometry,
-        properties: {...bag, name: resolvedName},
+        // The configured standard's version: values it does not box are left out. @see standardProperties
+        properties: standardProperties(resolvedName, {...bag, name: resolvedName}),
         // The holder's id, so a center-symbol provider bound to this graphic reaches the
         // paint that places the symbol. @see PaintFeature.graphicId
         ...(graphicId ? {graphicId} : {}),
@@ -418,10 +420,14 @@ export function asStyleFunction(
         // withFittedDashes, withFadedPaints
         // Inside a map frame, the view is known and the labels painted earlier in it are
         // kept clear of. @see beginPaintFrame
-        const inFrame = frame && getAutoPlaceLabels() && Math.abs(frame.resolution - resolution) <= resolution * 1e-9 ? frame : undefined;
+        const framed = frame && Math.abs(frame.resolution - resolution) <= resolution * 1e-9 ? frame : undefined;
+        const inFrame = framed && getAutoPlaceLabels() ? framed : undefined;
+        // Repeated decorations reach one view past each edge, further than OpenLayers' render
+        // buffer, so whatever it draws from this frame is decorated. @see PaintContext.decorationBounds
+        const base = framed ? {...paintContext(resolution), decorationBounds: paddedByView(framed.view)} : paintContext(resolution);
         const context = inFrame
-            ? withClearance({...paintContext(resolution), view: inFrame.view}, spaceOf(inFrame), paintFeature.graphicId ?? '')
-            : paintContext(resolution);
+            ? withClearance({...base, view: inFrame.view}, spaceOf(inFrame), paintFeature.graphicId ?? '')
+            : base;
         // OpenLayers styles an area's label as a feature of its own, so it is placed here, as the
         // other engines place it while painting the whole graphic. A no-op for any other feature.
         const placed = inFrame ? placeAreaLabel(paintFeature, context) : paintFeature;
@@ -492,6 +498,13 @@ export function beginPaintFrame(
     labels: {labelOf?: PaintFrame['labelOf']; bufferPx?: number} = {},
 ): void {
     frame = {view, resolution, graphics, labelOf: labels.labelOf, bufferPx: labels.bufferPx ?? DEFAULT_RENDER_BUFFER_PX};
+}
+
+/** `view` grown by its own width and height on every side. */
+function paddedByView(view: ProjectedBounds): ProjectedBounds {
+    const padX = view.maxX - view.minX;
+    const padY = view.maxY - view.minY;
+    return {minX: view.minX - padX, minY: view.minY - padY, maxX: view.maxX + padX, maxY: view.maxY + padY};
 }
 
 /** OpenLayers' own default render buffer, for a frame opened without the layer's. */

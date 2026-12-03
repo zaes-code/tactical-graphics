@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The crossed mission tasks' label tracks the symbol down and stops going up
  *

@@ -1,10 +1,11 @@
+// @vitest-environment node
 import {Position} from 'geojson';
 import * as turf from './turf';
 import {anchorsForArcAndArrow, anchorsForBow, anchorsForRunAndArc, anchorsFromFrame, arcAndArrowFromAnchors, bowFromAnchors, frameFromAnchors, runAndArcFromAnchors} from './anchors';
 import geometryService from './GeometryService';
 import {TacticalGraphicName} from './type';
 import {handleContract, handleRole, rotationAnchor, rotationPivot} from './handles';
-import {turnBendFromOffset} from '../graphics/Turn';
+import {TURN_ARC_BEND, turnBendFromOffset} from '../graphics/Turn';
 
 /**
  * The conversion has to be exact in both directions, because a restore round-trips
@@ -330,23 +331,11 @@ describe('270504 edits through its own anchor points', () => {
             .toEqual(rotationAnchor(geometry, TacticalGraphicName.Pursuit));
     });
 
-    it('reads a bend drag against the apex, not against the control point', () => {
-        /*
-         * The grip is anchor point 3, which sits at the curve's apex — half way to the
-         * Bézier control point `bend` measures. A reader that took the offset at face value
-         * bent the curve half as far as the cursor moved.
-         *
-         * Stated as a round trip so it cannot drift from `anchorsForBow`: put the handle
-         * where the generator would, read it back, and the bend has to be the one that
-         * placed it.
-         */
-        for (const bend of [0.3, 0.8, -0.5]) {
-            const apexOffset = (bend * SIZE) / 2;
-            // `bendLine` bows clockwise of the chord, which is the sign convention
-            // `turnBendFromOffset` takes.
-            expect(turnBendFromOffset(apexOffset, SIZE)).toBeCloseTo(bend, 6);
+    it('reads a bend drag for its side alone, onto the 90 degree arc', () => {
+        // APP-06 270504 joins points 1 and 2 by a 90 degree arc; point 3 says which side.
+        for (const offset of [0.1, 0.4, 2]) {
+            expect(turnBendFromOffset(offset * SIZE, SIZE)).toBeCloseTo(TURN_ARC_BEND, 9);
+            expect(turnBendFromOffset(-offset * SIZE, SIZE)).toBeCloseTo(-TURN_ARC_BEND, 9);
         }
-        // Half the offset would be the old reading, and it is a different curve.
-        expect(turnBendFromOffset((0.8 * SIZE) / 2, SIZE)).not.toBeCloseTo(0.4, 3);
     });
 });

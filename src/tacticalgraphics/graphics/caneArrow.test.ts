@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The seven cane arrows are built from three anchor points
  *

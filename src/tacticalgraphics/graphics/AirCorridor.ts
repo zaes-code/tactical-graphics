@@ -70,7 +70,7 @@ export class AirCorridor extends TacticalGraphicsBase<MovementGraphicOptions> {
         return this.asMultiPointFeature([...baseCoords, ...tangentPoints]);
     }
 
-    generateLabels(base: Feature<LineString>, opts?: MovementGraphicOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts?: MovementGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature(base.geometry.coordinates);
     }
 

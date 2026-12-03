@@ -49,6 +49,7 @@ import {TacticalGraphicMobility, TacticalGraphicTerrain} from '../core/type';
 import {amplifierText, labelColorOf, lineColorOf, scaleOf} from './paintFunctions';
 import {fitSymbolScale} from './symbolFit';
 import { fitLabelScale} from './labelFit';
+import {areaDateLabel} from './areaLabelPaints';
 
 type AreaPaint = (feature: PaintFeature, context: PaintContext) => Paint[];
 
@@ -414,7 +415,8 @@ function textMark(feature: PaintFeature, at: ProjectedPosition, lines: string[],
  * @param options.sectorTwo whether Table 8-25's word joins the block, under the glyph
  */
 export function sectorModifierLabelPaint(
-    options: {literal?: string; sectorTwo?: boolean} = {},
+    /** `withDates` sets W - W1 under the modifier, as FM 1-02.2 p176 letters the limited access area. */
+    options: {literal?: string; sectorTwo?: boolean; withDates?: boolean} = {},
 ): AreaPaint {
     return (feature, context) => {
         const at = feature.geometry.type === 'Point' ? feature.geometry.coordinates : undefined;
@@ -427,6 +429,7 @@ export function sectorModifierLabelPaint(
         const below = [
             options.sectorTwo ? terrainWord(feature.properties.terrain) : '',
             amplifierText(feature, (feature.properties.additionalInfo ?? '').trim()),
+            options.withDates ? areaDateLabel(feature) : '',
         ].filter(line => line.length > 0);
 
         const all = [...above, ...below];

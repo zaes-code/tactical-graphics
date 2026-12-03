@@ -11,7 +11,8 @@
  * every TacticalGraphicName is covered at compile time.
  */
 
-import {TacticalGraphicName, hasRadiusReadout, supportsHostility} from '@zaes/tactical-graphics';
+import {TacticalGraphicName, hasRadiusReadout, omittedFields, supportsHostility} from '@zaes/tactical-graphics';
+import type {StandardField} from '@zaes/tactical-graphics';
 
 // ── Public type ───────────────────────────────────────────────────────────────
 
@@ -51,6 +52,12 @@ export type GraphicFieldSet = {
      * @see countryCodePairing.test.ts, which pins the pairing for every graphic
      */
     countryCodes: boolean;
+    /**
+     * `false` takes the second country code box away where `countryCodes` and `identifier2` would
+     * offer it. Set by the standards order, never by hand: MIL-STD-2525E's engineer work line gives
+     * both units one country code, so the lower line repeats the first. Absent means offered.
+     */
+    secondCountryCode?: boolean;
     /**
      * Field H — additional information, where the plate sets it *beside* the designation
      * rather than instead of it. @see TacticalGraphicProperties.additionalInfo
@@ -363,7 +370,8 @@ const SECTOR_MODIFIER_TERRAIN = f(false, false, false, false, false, {
  * No designation either: the `LAA` above the modifier is the symbol's own literal, printed
  * by both plates, not something an operator types.
  */
-const LIMITED_ACCESS_AREA = f(false, false, false, false, false, {
+// H is APP-6(E)'s and W - W1 the FM's; the standards order offers one or neither.
+const LIMITED_ACCESS_AREA = f(false, false, true, true, false, {
     mobility: true,
     additionalInfo: true,
 });
@@ -412,15 +420,6 @@ const ROUTE = f(true, false, false, false, true, {direction: true});
 
 /** Generic area: identifier + dates. */
 const NAME_FIELD_ONLY = f(true, false, false, false, false);
-/**
- * Free text and nothing else -- the graphic whose single box is `H`.
- *
- * 272200's Template carries one lettered box and it is `H`; the Example fills it with
- * `30 CGH`, a dose rate, which is exactly what a designation is not. Offering a name
- * instead put an amplifier on the symbol that no plate asks for and left the one it does
- * ask for unreachable.
- */
-const ADDITIONAL_INFO_ONLY = f(false, false, false, false, false, {additionalInfo: true});
 
 /**
  * The action areas — JTAA, SAA and SGAA (APP-06 150501-150503).
@@ -679,7 +678,9 @@ const GRAPHIC_FIELDS: Record<TacticalGraphicName, GraphicFieldSet> = {
     // MinimumSafeDistanceMultipleStrike, and note the dialog labels it "Width (m)".
     [TacticalGraphicName.MinimumSafeDistanceMultipleStrike]: f(false, false, false, false, false, {width: true, widthTyped: true}),
     // The dose the operator typed goes in the break: "30 CGH".
-    [TacticalGraphicName.RadiationDoseRateContourLine]: ADDITIONAL_INFO_ONLY,
+    // T, the dose: MIL-STD-2525E Table L-XVIII boxes 272200's T and nothing else. APP-06 boxes
+    // H, which an older file may carry; the paint still reads it.
+    [TacticalGraphicName.RadiationDoseRateContourLine]: f(true, false, false, false, false),
     // Free text plus the mine type the area is filled with.
     [TacticalGraphicName.MinefieldDynamicDepiction]: MINE_AREA_DYNAMIC,
     // H, the Sector 1 modifier and W, as the dynamic depiction. @see minefieldStaticPaint
@@ -865,9 +866,11 @@ const GRAPHIC_FIELDS: Record<TacticalGraphicName, GraphicFieldSet> = {
 
     // ── Forms of maneuver (no user label) ────────────────────────────────────
     [TacticalGraphicName.MovementToContact]: SHAPE_ONLY,
-    // APP-06 342900's template carries three amplifier boxes -- T over the body and
-    // W . W1 inside it -- so unlike FM's badge this one takes a designation and a
-    // date-time range. @see FM 1-02.2 table 5-2 for what the letters mean.
+    // APP-06 342900's template carries four amplifier boxes -- T over the body,
+    // W . W1 inside it and A in the tail -- so unlike FM's badge this one takes a
+    // designation and a date-time range. A is the unit symbol the host's centre-symbol
+    // provider draws, so it has no field. @see advanceToContactSymbol, and FM 1-02.2
+    // table 5-2 for what the letters mean.
     [TacticalGraphicName.AdvanceToContact]: AXIS_ARROW,
     // 2525E 152700 / 152900 box T and W - W1 beside the fixed A / T, and the width the
     // operator dragged is the same read-out the rest of the family shows. @see widthFromBase
@@ -895,8 +898,9 @@ const GRAPHIC_FIELDS: Record<TacticalGraphicName, GraphicFieldSet> = {
     [TacticalGraphicName.ForwardArmingAndRefuelingPoint]: AREA_SIMPLE,
     [TacticalGraphicName.AssaultPosition]: AREA_SIMPLE,
     [TacticalGraphicName.AreaOfOperations]: AREA_SIMPLE,
-    [TacticalGraphicName.BaseCamp]: AREA_SIMPLE,
-    [TacticalGraphicName.GuerrillaBase]: AREA_SIMPLE,
+    // MIL-STD-2525E's version; the standards order takes H, W - W1 and B away under the others.
+    [TacticalGraphicName.BaseCamp]: f(true, false, true, true, true, {additionalInfo: true, echelon: true}),
+    [TacticalGraphicName.GuerrillaBase]: f(true, false, true, true, true, {additionalInfo: true, echelon: true}),
     [TacticalGraphicName.DetaineeHoldingArea]: AREA_SIMPLE,
     // 240808 and 242000 print the bare literal: no T box. (MIL-STD-2525E and APP-06.)
     [TacticalGraphicName.BombArea]: AREA_STATUS_ONLY,
@@ -1068,10 +1072,11 @@ const GRAPHIC_FIELDS: Record<TacticalGraphicName, GraphicFieldSet> = {
         stopRelativeBearing: true,
     },
     /*
-     * APP-06 152200 letters **one** box, `A`, and `A` is the tactical symbol indicator --
-     * an associated unit symbol centred over point 1, not text. There is no field here for
-     * the same reason cover, guard and screen are `SHAPE_ONLY`: what goes in the middle is
-     * a point symbol a host injects. @see SearchArea
+     * APP-06 152200 letters **one** box, `A`, and `A` is the tactical symbol indicator:
+     * an associated unit symbol centred over point 1, not text. It is drawn there from the
+     * host's centre-symbol provider (`searchAreaSymbol`, both renderers), so there is no
+     * field here, for the same reason cover, guard and screen are `SHAPE_ONLY`.
+     * @see SearchArea, CENTER_SYMBOL_GRAPHICS
      */
     [TacticalGraphicName.SearchArea]: SHAPE_ONLY,
     /*
@@ -1192,5 +1197,27 @@ export {supportsHostility};
 export function getGraphicFields(name: TacticalGraphicName): GraphicFieldSet {
     const base = GRAPHIC_FIELDS[name] ?? f(true, false, false, false, false);
     // Both are decided centrally rather than per entry — same reasoning as `hostility`.
-    return {...base, hostility: supportsHostility(name), radius: hasRadiusReadout(name)};
+    const fields = {...base, hostility: supportsHostility(name), radius: hasRadiusReadout(name)};
+    // The configured standard's version may leave some of these out. The dialog offers only
+    // what that standard boxes; a value already saved stays in the file. @see omittedFields
+    for (const omitted of omittedFields(name)) {
+        const flag = FIELD_FLAG_OF[omitted];
+        if (flag) fields[flag] = false;
+    }
+    return fields;
 }
+
+/** The flags of a field set that are plain switches. */
+type BooleanFlag = {[K in keyof GraphicFieldSet]-?: NonNullable<GraphicFieldSet[K]> extends boolean ? K : never}[keyof GraphicFieldSet];
+
+/** The dialog flag that offers each value a standard can leave out. */
+const FIELD_FLAG_OF: Record<StandardField, BooleanFlag | undefined> = {
+    designation: 'identifier1',
+    countryCode: 'countryCodes',
+    secondCountryCode: 'secondCountryCode',
+    additionalInfo: 'additionalInfo',
+    startDate: 'dtg1',
+    endDate: 'dtg2',
+    echelon: 'echelon',
+    width: 'width',
+};

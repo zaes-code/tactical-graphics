@@ -332,7 +332,10 @@ export class MainAttackFeint extends MovementGraphicBase {
 
         const leftArrowBase: Position[] = this.parallel(baseCoords, radius);
         const rightArrowBase: Position[] = this.parallel(baseCoords, -radius);
-        let arrowCoords: Position[] = geometryService.createMainAttackArrow(baseCoords, leftArrowBase, rightArrowBase, radius);
+        // The supporting-attack outline, without the main attack's inner chevron: APP-06 151406's
+        // Template, which FM 1-02.2's Example draws the same way. The outline is the main-attack
+        // ring's first five points.
+        let arrowCoords: Position[] = geometryService.createMainAttackArrow(baseCoords, leftArrowBase, rightArrowBase, radius).slice(0, 5);
 
         const feintDashes = this.computeFeintOutline(baseCoords, radius);
 
@@ -545,8 +548,9 @@ const BY_FIRE_HEAD = 0.3;
  *
  * The bracket is `getAttackByFireSymbol`'s — the same feathered bar and shaft that attack
  * by fire draws, because it is the same amplifier meaning the same thing. Its bar is
- * dashed with the arrow; **the little shaft and head are solid**, which is what the plate
- * draws and is the only place in this symbol where a line is not broken.
+ * dashed with the arrow, and so is **the little shaft**; it ends in a **small solid head**,
+ * filled, which is what the Template and the Example both draw and the only part of this
+ * symbol that is not broken.
  */
 export class CounterattackByFire extends Counterattack {
     name: string = TacticalGraphicName.CounterattackByFire;
@@ -597,13 +601,16 @@ export class CounterattackByFire extends Counterattack {
         // arrowhead from the bar's height — right for attack by fire, where the head is
         // the symbol, and far too big here, where it is a mark beside a much larger arrow.
         const bracket = geometryService.getFirePositionBracket(bracketAt, axis, radius * BY_FIRE_BAR_HALF);
+        // APP-06 340700 draws the small arrow as a dashed shaft into a small solid head, in
+        // the Template and the Example alike. The head is returned as a closed ring so it can
+        // be filled, and the shaft whole so it can be dashed. @see FILLED_PARTS, DASHED_PARTS
         const head = geometryService.computeArrowheadPoints(bracketAt, shaftEnd, radius * BY_FIRE_HEAD, 45);
 
         return this.asMultiLineStringFeature([
             ...arrow.geometry.coordinates,
             bracket,
             [bracketAt, shaftEnd],
-            head,
+            [...head, head[0]],
         ]);
     }
 }

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The CBRN contamination mark
  *

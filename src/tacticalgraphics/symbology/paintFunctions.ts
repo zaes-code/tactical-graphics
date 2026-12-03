@@ -25,6 +25,8 @@
  * use plain Euclidean vector maths. Anything that wants a bearing belongs in a generator.
  */
 
+import {formatDateRange} from './dateRange';
+import {resolveStandard} from '../core/standards';
 import type {Paint, PaintContext, PaintFeature, ProjectedPosition} from '../core/paint';
 import {NAME_TEXT_Z_INDEX, paintFilledRings, paintLineWork} from '../core/paint';
 import {
@@ -34,6 +36,7 @@ import {
     RATIO_LOCKED_LABEL_FONT,
     RATIO_LOCKED_LABEL_FONT_PX,
     RATIO_LOCKED_MISSION_TASKS,
+    CONTAIN_TIC_COUNT,
     configuredLabelScale,
     fadeColor,
     fontStyle,
@@ -49,7 +52,7 @@ import {
     supportsHostility,
 } from '../core/symbology';
 import {BASE_FONT_SIZE_PX, MIN_LEGIBLE_TEXT_PX, getEnemyLabels} from '../core/config';
-import {latitudeFromMercatorY, projectedLength} from '../core/mercator';
+import {groundLength, latitudeFromMercatorY, projectedLength} from '../core/mercator';
 import {TacticalGraphicConfidence, TacticalGraphicHostility, TacticalGraphicName, TacticalGraphicStatus, getLabel} from '../core/type';
 import {drawsAsObstacle} from '../core/obstacles';
 import {capLabelToGraphic, heldTextScale, labelGapPx, letterGapClearance, letterInGapScale} from './labelFit';
@@ -876,7 +879,7 @@ export function obstacleLinePaint(name: TacticalGraphicName): (f: PaintFeature, 
 
         const {heightMap, baseMap, gapMap} = obstacleToothSize(coords, false, context.resolution);
         paints.push({
-            geometry: {type: 'LineString', coordinates: crenellatedPath(coords, heightMap, baseMap, gapMap, LEFT_OF_TRAVEL)},
+            geometry: {type: 'LineString', coordinates: crenellatedPath(coords, heightMap, baseMap, gapMap, LEFT_OF_TRAVEL, context.decorationBounds)},
             stroke: {color: lineColorOf(feature), widthPx: LINE_WIDTH()},
         });
 
@@ -1070,8 +1073,13 @@ export function arcMissionTaskPaint(name: TacticalGraphicName, _ratioLocked?: bo
         const stroke = {color, widthPx: LINE_WIDTH()};
         const paints: Paint[] = [];
 
+        // Control's two heads are open in FM 1-02.2 and solid in APP-6(E) 343200.
+        const solidHeads = name === TacticalGraphicName.Control && resolveStandard(name) === 'APP-6(E)' ? lines.splice(2, 2) : [];
+
         const drawn = lines.filter(line => line.length >= 2);
         if (drawn.length) paints.push({geometry: {type: 'MultiLineString', coordinates: drawn}, stroke});
+        const heads = solidHeads.filter(head => head.length === 3).map(head => [[...head, head[0]]]);
+        if (heads.length) paints.push({geometry: {type: 'MultiPolygon', coordinates: heads}, fill: {color}, stroke});
 
         // AreaDefense's teeth are solid polygons rather than open outlines; every
         // other member of the family has none, so this costs them nothing.
@@ -1085,6 +1093,101 @@ export function arcMissionTaskPaint(name: TacticalGraphicName, _ratioLocked?: bo
         }
 
         return paints;
+    };
+}
+
+/** Where `ENY` sits on Contain's arrow: this share of the way from point 3 to the centre. */
+const CONTAIN_ENY_ALONG = 0.45;
+
+/**
+ * 151204 Contain, read entirely off its own line work: the semicircle with its `C` cut into
+ * the rim due west of the opening, the eleven tics, and, when the operator placed a third
+ * point, the arrow from it into the centre with `ENY` in a break of the shaft (2525E p488).
+ *
+ * **Nothing here comes from the holder.** Contain is a drawn line of two or three points on
+ * both engines, and a drawn-line holder stamps no centre, label point or radius, so the
+ * centre is recovered from the two ends of the opening (the first point of the upper arc and
+ * the last of the lower), the label's direction from the short middle tic, and the radius from
+ * the opening's ends. The letter is painted here too, rather than by a label paint, so the gap
+ * and the glyph are sized by one call from one feature. @see Contain
+ */
+export function containPaint(): (f: PaintFeature, c: PaintContext) => Paint[] {
+    const label = getLabel(TacticalGraphicName.Contain);
+    const {font, fontPx} = missionTaskLetterFont(true);
+    return (feature, context) => {
+        const lines = paintLineWork(feature.geometry);
+        if (lines.length < 2 || !lines[0].length || !lines[1].length) return [];
+
+        const top = lines[0][0];
+        const bottom = lines[1][lines[1].length - 1];
+        const center: ProjectedPosition = [(top[0] + bottom[0]) / 2, (top[1] + bottom[1]) / 2];
+        const radius = Math.hypot(top[0] - center[0], top[1] - center[1]);
+        const middleTic = lines[2 + (CONTAIN_TIC_COUNT - 1) / 2];
+        const inner = middleTic?.[middleTic.length - 1];
+        if (!(radius > 0) || !inner) return [];
+        const axis = Math.atan2(inner[1] - center[1], inner[0] - center[0]);
+
+        // Sized from the semicircle alone, by the rule its arc siblings use: the arrow reaches
+        // past it and must not grow the letter.
+        const ring = {
+            ...feature,
+            graphicSize: groundLength(radius, latitudeFromMercatorY(center[1])),
+            bounds: {minX: center[0] - radius, minY: center[1] - radius, maxX: center[0] + radius, maxY: center[1] + radius},
+        };
+        const scale = missionTaskLetterInGapScale(ring, context, label, true, 'ring');
+
+        const color = lineColorOf(feature);
+        const stroke = {color, widthPx: LINE_WIDTH()};
+        const paints: Paint[] = [];
+        const texts: Paint[] = [];
+
+        if (scale > 0) {
+            const halfWidthPx = textWidth(context, label, font, scale) / 2;
+            const halfHeightPx = (fontPx * scale * CAP_HEIGHT_FRACTION) / 2;
+            const tangentHalfPx =
+                halfWidthPx * Math.abs(Math.sin(axis)) +
+                halfHeightPx * Math.abs(Math.cos(axis)) +
+                missionTaskLetterClearance(ARC_LABEL_CLEARANCE_PX, scale);
+            const halfGap = Math.min(ARC_LABEL_MAX_HALF_GAP_RAD, (tangentHalfPx * context.resolution) / radius);
+            lines[0] = cutArcAtLabel(lines[0], center, axis, halfGap);
+            lines[1] = cutArcAtLabel(lines[1], center, axis, halfGap);
+            texts.push({
+                geometry: {type: 'Point', coordinates: [center[0] + radius * Math.cos(axis), center[1] + radius * Math.sin(axis)]},
+                text: {text: label, font, fill: labelColorOf(feature), halo: halo(), scale, align: 'center', baseline: 'middle'},
+            });
+        }
+
+        // The arrow, when there is one: shaft then head, after the arcs and the tics.
+        const shaft = lines[2 + CONTAIN_TIC_COUNT];
+        if (shaft && shaft.length >= 2 && scale > 0) {
+            const tail = shaft[0];
+            const tip = shaft[shaft.length - 1];
+            const length = Math.hypot(tip[0] - tail[0], tip[1] - tail[1]);
+            // The centre is on the opening's chord, so the whole shaft runs outside the
+            // semicircle, and the plate writes ENY part way along it: at the letter's size
+            // where half the shaft has room, smaller where it has not, and not under the
+            // legibility floor.
+            const lengthPx = length / context.resolution;
+            const clearancePx = missionTaskLetterClearance(ARC_LABEL_CLEARANCE_PX, scale);
+            const widthAt1 = textWidth(context, 'ENY', font, 1);
+            const enyScale = widthAt1 > 0 ? Math.min(scale, (0.5 * lengthPx - 2 * clearancePx) / widthAt1) : 0;
+            const halfGap = ((widthAt1 * enyScale) / 2 + clearancePx) * context.resolution;
+            if (length > 0 && fontPx * enyScale >= MIN_LEGIBLE_TEXT_PX) {
+                const along = CONTAIN_ENY_ALONG;
+                const at = (t: number): ProjectedPosition => [tail[0] + (tip[0] - tail[0]) * t, tail[1] + (tip[1] - tail[1]) * t];
+                const gap = halfGap / length;
+                lines[2 + CONTAIN_TIC_COUNT] = [tail, at(along - gap)];
+                lines.push([at(along + gap), tip]);
+                texts.push({
+                    geometry: {type: 'Point', coordinates: at(along)},
+                    text: {text: 'ENY', font, fill: labelColorOf(feature), halo: halo(), scale: enyScale, rotation: uprightRotation(tail, tip), align: 'center', baseline: 'middle'},
+                });
+            }
+        }
+
+        const drawn = lines.filter(line => line.length >= 2);
+        if (drawn.length) paints.push({geometry: {type: 'MultiLineString', coordinates: drawn}, stroke});
+        return [...paints, ...texts];
     };
 }
 
@@ -1422,7 +1525,7 @@ export function defaultLinePaint(
         const identifier = [hostile ? 'ENY' : '', free, getFullLabel(name, named)].filter(Boolean).join(' ');
         const startDate = amplifierText(feature, showDates ? feature.properties.startDate ?? '' : '');
         const endDate = amplifierText(feature, showDates ? feature.properties.endDate ?? '' : '');
-        const dateLabel = startDate.trim() && endDate.trim() ? `${startDate} - ${endDate}` : '';
+        const dateLabel = formatDateRange(startDate, endDate, true);
 
         const start = coords[0];
         const afterStart = coords[1];
@@ -1485,7 +1588,7 @@ export function defaultLinePaint(
          */
         const widestPx = Math.max(
             shown.text ? textWidth(context, shown.text, fontStyle, shown.scale) : 0,
-            dateLabel ? textWidth(context, dateLabel, fontStyle, scale) : 0,
+            ...dateLabel.split('\n').map(line => (line ? textWidth(context, line, fontStyle, scale) : 0)),
         );
         /*
          * **An end off screen takes its labels to where the line comes into the view**, slid on

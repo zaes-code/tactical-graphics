@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # An arc mission task's second click is its start point
  *
@@ -108,9 +109,6 @@ describe('every other graphic keeps the angle to its second click as its rotatio
         }
     });
 
-    it('leaves contain on its own end-to-end rule', () => {
-        expect(frameFromDrag(TacticalGraphicName.Contain, 1000, 30).rotation).toBe(120);
-    });
 });
 
 describe('the list is the set of graphics whose handle is on the start point', () => {

@@ -1,4 +1,5 @@
-import {Feature, GeoJsonTypes, Position} from "geojson";
+import {Feature, Position} from "geojson";
+import {standardText} from "./standardText";
 
 export type PositionType = Position | Position[] | Position[][] | Position[][][];
 
@@ -299,6 +300,9 @@ export interface ITacticalGraphic {
 }
 
 export function getLabel(name: TacticalGraphicName) {
+    // Where the standards print different literals, the configured standard's. @see standardText
+    const byStandard = standardText(name);
+    if (byStandard !== undefined) return byStandard;
     switch (name) {
         case TacticalGraphicName.ObjectiveArea:
             return 'OBJ';
@@ -1612,14 +1616,6 @@ export enum RouteDirection {
     oneWay = 'One Way',
     twoWay = 'Two Way',
     alternating = 'Alternating',
-}
-
-export interface TacticalGraphicConfig {
-    name: TacticalGraphicName;
-    resolution: number;
-    maxPoints?: number;
-    size?: number;
-    type: GeoJsonTypes;
 }
 
 // A `MapLibrary` enum once lived here naming the sample app's renderers; it was

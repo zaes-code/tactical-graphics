@@ -24,7 +24,14 @@ import {
     setGraphicSecuritySymbolProvider,
     setSecuritySymbolProvider,
 } from '@zaes/tactical-graphics';
-import {escortOrDemonstrationStyleFunc, followTaskStyleFunc, searchAreaStyleFunc, securityOperationStyleFunc, sweptArcTaskStyleFunc} from './openlayerStyles';
+import {
+    advanceToContactStyleFunc,
+    escortOrDemonstrationStyleFunc,
+    followTaskStyleFunc,
+    searchAreaStyleFunc,
+    securityOperationStyleFunc,
+    sweptArcTaskStyleFunc,
+} from './openlayerStyles';
 import {setSecurityOperationSymbolProvider} from './securityOperationSymbol';
 
 const RESOLUTION = 40;
@@ -57,6 +64,13 @@ function geometryFor(name: TacticalGraphicName) {
             const ring = Array.from({length: 33}, (_, i) => [2000 * Math.cos((i / 32) * 2 * Math.PI), 2000 * Math.sin((i / 32) * 2 * Math.PI)]);
             return new MultiLineString([ring, [[2500, 0], [4000, 2000], [2500, 4000]]]);
         }
+        case TacticalGraphicName.AdvanceToContact:
+            // [left body, head, right body]: a 2 km wide arrow pointing east, its tail at x = 0.
+            return new MultiLineString([
+                [[0, 1000], [6000, 1000]],
+                [[6000, 1000], [6000, 2000], [8000, 0], [6000, -2000], [6000, -1000]],
+                [[6000, -1000], [0, -1000]],
+            ]);
         default:
             return new LineString([[0, 0], [8000, 0]]);
     }
@@ -74,6 +88,7 @@ function styleFuncFor(name: TacticalGraphicName) {
     if (name === TacticalGraphicName.Escort) return escortOrDemonstrationStyleFunc(name);
     if (name === TacticalGraphicName.FollowAndAssume || name === TacticalGraphicName.FollowAndSupport) return followTaskStyleFunc(name);
     if (name === TacticalGraphicName.SearchArea) return searchAreaStyleFunc();
+    if (name === TacticalGraphicName.AdvanceToContact) return advanceToContactStyleFunc();
     if (name === TacticalGraphicName.Capture || name === TacticalGraphicName.Evacuate || name === TacticalGraphicName.Recover) return sweptArcTaskStyleFunc(name);
     return securityOperationStyleFunc(name);
 }
@@ -95,8 +110,8 @@ afterEach(() => {
     SIX.forEach(name => setGraphicSecuritySymbolProvider(`id-${name}`, undefined));
 });
 
-it('covers the ten graphics that carry a center symbol', () => {
-    expect(SIX).toHaveLength(10);
+it('covers the eleven graphics that carry a center symbol', () => {
+    expect(SIX).toHaveLength(11);
 });
 
 describe.each(SIX)('%s', name => {

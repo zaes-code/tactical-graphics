@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Capture, evacuate and recover, against their shared draw rule
  *

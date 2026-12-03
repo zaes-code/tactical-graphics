@@ -14,6 +14,7 @@
  */
 
 import type {Paint, PaintContext, ProjectedPosition, TextSpec} from '../core/paint';
+import {oneLineDateRange} from './dateRange';
 
 /** Where the run sits on the path: from `at` onward, back from `at`, or centered on it. */
 export type PathTextAlign = 'start' | 'end' | 'center';
@@ -173,6 +174,8 @@ export function offsetPath(path: ProjectedPosition[], toward: [number, number], 
  * the text ends up on once the path turns short of it.
  */
 export function textOnPath(path: ProjectedPosition[], at: number, align: PathTextAlign, spec: TextSpec, context: PaintContext): Paint[] {
+    // A run along a path has one line, so a stacked date pair is joined back onto it. @see oneLineDateRange
+    spec = {...spec, text: oneLineDateRange(spec.text)};
     const bent = textAlongPath(path, at, align, spec, context);
     if (bent) return bent;
     const w = walk(path);

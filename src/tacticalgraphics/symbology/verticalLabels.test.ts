@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # An exactly vertical line labels both its ends the same way
  *

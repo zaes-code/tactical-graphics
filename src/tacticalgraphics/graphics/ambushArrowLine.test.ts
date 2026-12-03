@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The ambush's arrowhead line is one line
  *

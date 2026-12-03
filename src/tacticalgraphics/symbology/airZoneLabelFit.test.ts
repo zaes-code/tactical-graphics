@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The air-coordinating zones' block stays inside the zone
  *

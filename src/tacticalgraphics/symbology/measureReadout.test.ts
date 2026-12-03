@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # What the read-out says while a gesture is running
  *

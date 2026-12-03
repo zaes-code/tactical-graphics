@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The three sizing examples in the docs (site/guide/tactical-graphic-object.md), run. A snippet that does not compile or that
  * quietly means something else is worse than no snippet — this file has already had to be

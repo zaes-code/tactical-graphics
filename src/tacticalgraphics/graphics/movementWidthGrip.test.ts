@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The width grip sits on the corner the plate letters
  *

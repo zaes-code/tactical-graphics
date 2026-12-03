@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Which side a battle position opens on, and what it draws with no echelon
  *

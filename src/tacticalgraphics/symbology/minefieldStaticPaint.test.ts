@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # APP-06 270701 minefield, static depiction
  *

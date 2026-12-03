@@ -26,6 +26,7 @@ import {
 import {TacticalGraphicName, getLabel} from '../core/type';
 import {BAR_SYMBOL_DASHES} from '../graphics/ExplosivesReadiness';
 import {textWidth} from './decorations';
+import {strokeParts} from './dashFit';
 import {groundPixels, lineColorOf, labelColorOf, missionTaskLetterClearance, missionTaskLetterScale} from './paintFunctions';
 import {letterGapClearance, letterInGapScale} from './labelFit';
 
@@ -352,33 +353,20 @@ export function pursuitPaint(name: TacticalGraphicName): MissionTaskPaint {
     };
 }
 
-
 /**
- * Movement to contact: the big arrow, with the two pairs of side arrows nudged
- * outward so they do not touch its arrowhead edges.
+ * Advance to contact (APP-06 342900): the arrow and its two lightning bolts, each bolt ending
+ * in a **solid head**, as the Template and the Example both draw it.
  *
- * **Nothing here may depend on the resolution.** Everything this draws is
- * proportional to the graphic; reaching for the zoom is the bug this function
- * used to have.
- *
- * The arrow's half-length is recovered from the geometry rather than from a
- * stamped size: the tip sits at local `(+r, 0)` and the two tail-fin tips at
- * `(-r, ±0.5r)`, so the tip and the fins' midpoint are exactly `2r` apart. That
- * follows a resize for free.
+ * The bolt leaves the wing already clear of the outline, so its offset is part of the shape
+ * both renderers read rather than something one of them applies afterwards (unlike FM's
+ * badge below, whose bolts start *on* the flank and are held off it here). The heads are
+ * closed rings the generator returns and `FILLED_PARTS` names. @see FILLED_PARTS
  */
 export function advanceToContactPaint(): MissionTaskPaint {
     return feature => {
         const geometry = feature.geometry;
         if (geometry.type !== 'MultiLineString') return [];
-        const stroke = {color: lineColorOf(feature), widthPx: LINE_WIDTH()};
-        // Every member is a plain stroke. The bolt leaves the wing already clear of the
-        // outline, so its offset is part of the shape both renderers read rather than
-        // something one of them applies afterwards -- unlike FM's badge below, whose
-        // bolts start *on* the flank and are held off it here.
-        return geometry.coordinates.map(line => ({
-            geometry: {type: 'LineString' as const, coordinates: line},
-            stroke,
-        }));
+        return strokeParts(TacticalGraphicName.AdvanceToContact, geometry.coordinates, {color: lineColorOf(feature), widthPx: LINE_WIDTH()});
     };
 }
 

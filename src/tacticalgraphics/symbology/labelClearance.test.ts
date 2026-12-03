@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The pass every engine runs to keep labels clear of each other. @see paintWithClearance
  */
@@ -5,8 +6,8 @@
 import {TacticalGraphicName} from '../core/type';
 import {configureTacticalGraphics, resetTacticalGraphicsConfig} from '../core/config';
 import {buildPaintedGraphic, paintGraphic, type PaintedGraphic} from '../core/paintedGraphic';
-import type {Paint, PaintContext, ProjectedBounds, ProjectedPosition} from '../core/paint';
-import {addGraphicLines, emptyLabelSpace, paintWithClearance, textBounds, withClearance} from './labelClearance';
+import {paintGeometryPositions, type Paint, type PaintContext, type ProjectedBounds, type ProjectedPosition} from '../core/paint';
+import {addGraphicLines, emptyLabelSpace, paintWithClearance, takeLabels, textBounds, withClearance} from './labelClearance';
 
 // Label moving is off by default; these pin what it does when a host turns it on.
 beforeEach(() => {
@@ -72,6 +73,95 @@ describe('paintWithClearance', () => {
         const space = emptyLabelSpace();
         addGraphicLines(space, a.id, a.graphic, far);
         expect(space.lines).toEqual([]);
+    });
+});
+
+describe('paintWithClearance at scale', () => {
+    // A crowded grid of areas and lines, close enough that many labels have to move.
+    const crowd = (count: number): PaintedGraphic[] => {
+        const side = Math.ceil(Math.sqrt(count));
+        return Array.from({length: count}, (_, i) => {
+            const [x, y] = [(i % side) * 0.05, Math.floor(i / side) * 0.05];
+            if (i % 3 === 2) {
+                const line = [
+                    [x, y],
+                    [x + 0.12, y + 0.03],
+                    [x + 0.2, y - 0.02],
+                ];
+                return buildPaintedGraphic(TacticalGraphicName.PhaseLine, {type: 'LineString', coordinates: line}, {designation: `PL${i}`}, 20)!;
+            }
+            const square = ring.map(([px, py]) => [x + px / 4, y + py / 4]);
+            return buildPaintedGraphic(TacticalGraphicName.ObjectiveArea, {type: 'Polygon', coordinates: [square]}, {designation: `OBJ${i}`}, 20)!;
+        });
+    };
+    const itemsOf = (graphics: PaintedGraphic[]) => graphics.map(g => ({id: g.id, feature: g.graphic, item: g}));
+    const viewOf = (graphics: PaintedGraphic[]): ProjectedBounds => {
+        const xs: number[] = [];
+        const ys: number[] = [];
+        for (const g of graphics) {
+            for (const [x, y] of paintGeometryPositions(g.graphic.geometry as never)) {
+                xs.push(x);
+                ys.push(y);
+            }
+        }
+        return {minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys)};
+    };
+
+    // The pass as it was before the index: every graphic handed copies of every box and line.
+    function plainPass(items: ReturnType<typeof itemsOf>, ctx: PaintContext): Paint[][] {
+        const space = emptyLabelSpace();
+        for (const {id, feature} of items) addGraphicLines(space, id, feature, ctx.view);
+        return items.map(({id, item}) => {
+            const own = {...ctx, avoid: space.boxes.slice(), avoidLines: space.lines.filter(line => line.id !== id).map(line => line.path)};
+            const paints = paintGraphic(item, own);
+            takeLabels(space, paints, own);
+            return paints;
+        });
+    }
+
+    it('places every label exactly where copying the arrays did, in several views', () => {
+        const graphics = crowd(90);
+        const items = itemsOf(graphics);
+        const all = viewOf(graphics);
+        const [w, h] = [all.maxX - all.minX, all.maxY - all.minY];
+        const views: Array<[ProjectedBounds, number]> = [
+            [all, w / 1200],
+            [{minX: all.minX, minY: all.minY, maxX: all.minX + w / 3, maxY: all.minY + h / 3}, w / 3600],
+            [{minX: all.minX + w * 0.4, minY: all.minY + h * 0.4, maxX: all.minX + w * 0.6, maxY: all.minY + h * 0.6}, w / 8000],
+        ];
+        let moved = 0;
+        for (const [view, resolution] of views) {
+            const ctx: PaintContext = {resolution, measureText: text => text.length * 9, view};
+            const indexed = paintWithClearance(items, ctx, paintGraphic);
+            expect(indexed).toEqual(plainPass(items, ctx));
+            moved += indexed.filter((paints, i) => JSON.stringify(paints) !== JSON.stringify(paintGraphic(graphics[i], ctx))).length;
+        }
+        // The comparison means something only if the pass moved labels.
+        expect(moved).toBeGreaterThan(10);
+    });
+
+    it('asks each label about what is near it, not about every graphic on the map', () => {
+        const graphics = crowd(600);
+        const all = viewOf(graphics);
+        const ctx: PaintContext = {resolution: (all.maxX - all.minX) / 1600, measureText: text => text.length * 9, view: all};
+        let tests = 0;
+        const counted = (graphic: PaintedGraphic, own: PaintContext) => {
+            const lookup = own.clearance!;
+            const count =
+                <A extends unknown[]>(test: (...args: A) => boolean) =>
+                (...args: A) => (tests++, test(...args));
+            const clearance = {
+                isEmpty: lookup.isEmpty,
+                someBox: (box: ProjectedBounds, test: (b: ProjectedBounds) => boolean) => lookup.someBox(box, count(test)),
+                someSegment: (box: ProjectedBounds, test: (a: ProjectedPosition, b: ProjectedPosition) => boolean) =>
+                    lookup.someSegment(box, count(test)),
+                someLine: (at: ProjectedPosition, test: (line: ProjectedPosition[]) => boolean) => lookup.someLine(at, count(test)),
+            };
+            return paintGraphic(graphic, {...own, clearance});
+        };
+        paintWithClearance(itemsOf(graphics), ctx, counted);
+        // About 160 thousand with the index; going through every box and line takes about 16 million.
+        expect(tests).toBeLessThan(1_000_000);
     });
 });
 

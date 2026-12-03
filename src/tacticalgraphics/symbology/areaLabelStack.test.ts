@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Where an area's own literal goes, and where its designation goes
  *
@@ -67,10 +68,10 @@ describe('the plates that stack their literal over T (MIL-STD-2525E, QA pass)', 
         [TacticalGraphicName.DetaineeHoldingArea, ['DHA', 'B']],
         // 310400: REFUGEE / HOLDING AREA / T.
         [TacticalGraphicName.RefugeeHoldingArea, ['REFUGEE', 'HOLDING AREA', 'B']],
-        // 2402xx-2404xx: FFA over T over W - W1.
-        [TacticalGraphicName.FreeFireAreaIrregular, ['FFA', 'B', '011200Z - 021800Z']],
-        [TacticalGraphicName.NoFireAreaRectangular, ['NFA', 'B', '011200Z - 021800Z']],
-        [TacticalGraphicName.RestrictiveFireAreaCircular, ['RFA', 'B', '011200Z - 021800Z']],
+        // 2402xx-2404xx: FFA over T over W - over W1 (2525E boxes the pair on two lines).
+        [TacticalGraphicName.FreeFireAreaIrregular, ['FFA', 'B', '011200Z -', '021800Z']],
+        [TacticalGraphicName.NoFireAreaRectangular, ['NFA', 'B', '011200Z -', '021800Z']],
+        [TacticalGraphicName.RestrictiveFireAreaCircular, ['RFA', 'B', '011200Z -', '021800Z']],
         // 310500, 240808, 242000: the bare literal; no T box to draw a designation in.
         [TacticalGraphicName.RegimentalSupportArea, ['RSA']],
         [TacticalGraphicName.BombArea, ['BOMB']],
@@ -80,7 +81,7 @@ describe('the plates that stack their literal over T (MIL-STD-2525E, QA pass)', 
         [TacticalGraphicName.UnexplodedExplosiveOrdnanceArea, []],
     ] as const)('%s', (name, expected) => {
         // Dates only where the plate letters W - W1; the others offer no date field.
-        const dated = expected.some(line => line.includes(' - '));
+        const dated = expected.some(line => line.includes(' -'));
         const props = {designation: 'B', ...(dated ? {startDate: '011200Z', endDate: '021800Z'} : {})};
         expect(linesOf(labelPaints(name, props))).toEqual(expected);
         // The OpenLayers switch reaches these through the default and the stack painters

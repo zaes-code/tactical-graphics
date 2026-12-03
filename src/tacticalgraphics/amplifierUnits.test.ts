@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The units each measured amplifier is written in
  *

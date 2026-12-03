@@ -185,8 +185,8 @@ export class MovementToContact extends TacticalGraphicsBase<PointGraphicOptions>
  * |---|---|---|
  * | construction | fixed badge on one point | drawn route, N points, 3 to 50 |
  * | head | flared, swept-back fins | square shoulders |
- * | contact bolts | **two**, upper and lower | **one**, lower flank |
- * | amplifiers | none on the template | T, W, W1 |
+ * | contact bolts | **two**, upper and lower, open heads | **two**, one per flank, solid heads |
+ * | amplifiers | none on the template | T, W, W1, and A (the unit symbol, in the tail) |
  *
  * The evidence that these are separate symbols rather than one under two names: FM never
  * uses the phrase "advance to contact"; APP-06 has no "movement to contact"; and JMSML,
@@ -280,8 +280,9 @@ export class AdvanceToContact extends SolidManeuverArrow {
         const l = walk(k, back, heading + 180);
         const m = walk(l, step, stroke);
 
+        // A closed ring: APP-06 342900 ends each bolt in a solid head. @see FILLED_PARTS
         const head = geometryService.computeArrowheadPoints(l, m, flank * AdvanceToContact.ZIG_HEAD_PER_FLANK, 35);
-        return [[start, k, l, m], head];
+        return [[start, k, l, m], [...head, head[0]]];
     }
 
     generateGraphics(base: Feature<LineString>, opts?: MovementGraphicOptions): Feature<MultiLineString> {
@@ -800,7 +801,7 @@ export class Envelopment extends TacticalGraphicsBase<TurnOptions> {
      * dot that used to sit on it.
      */
     generateHandles(base: Feature<LineString>, opts?: TurnOptions): Feature<MultiPoint> {
-        const {center, angle, size, radius, side} = this.frame(base, opts);
+        const {center, angle, size, radius} = this.frame(base, opts);
         return this.asMultiPointFeature([
             /*
              * **Point 3 — the arrowhead's tip**, which is where `anchorsForRunAndArc` puts it:

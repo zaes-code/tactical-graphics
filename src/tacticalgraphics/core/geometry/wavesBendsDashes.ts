@@ -1,7 +1,7 @@
 import {Feature, LineString, Position} from 'geojson';
 import {Coordinate} from '../type';
 import * as turf from '../turf';
-import {getExtendedPoint, getMidpoint, project, unproject} from './primitives';
+import {getExtendedPoint, getMidpoint, mercatorScale, project, unproject} from './primitives';
 
 /**
  * Most dashes any one line may be broken into.
@@ -258,6 +258,9 @@ export function bendLine(
  *
  * @param steps points per quarter arc
  */
+/** The least share of the straight run the exfiltrate / infiltrate S leaves before its first arc. */
+const MIN_LEAD_SHARE = 0.4;
+
 export function createSCurve(a: Position, b: Position, c: Position, steps = 12): Position[] {
     const A = project(a);
     const B = project(b);
@@ -289,9 +292,11 @@ export function createSCurve(a: Position, b: Position, c: Position, steps = 12):
 
     const along = chord * Math.cos(phi);
     const straight = Math.max(0, along - 2 * radius);
-    // Where point 2 sits along the run decides how the two straights share it.
+    // Where point 2 sits along the run decides how the two straights share it, but the run from
+    // point 1 keeps at least `MIN_LEAD_SHARE` of the straight: the plate sets the letters in a
+    // break of it, so an S starting at point 1 has nowhere to put them.
     const at = (C[0] - A[0]) * wx + (C[1] - A[1]) * wy;
-    const lead = Math.min(straight, Math.max(0, at - radius));
+    const lead = Math.min(straight, Math.max(straight * MIN_LEAD_SHARE, at - radius));
 
     const out: number[][] = [A];
     const at2 = (d: number, l: number): number[] => [A[0] + wx * d + nx * l * side, A[1] + wy * d + ny * l * side];
@@ -311,10 +316,16 @@ export function createSCurve(a: Position, b: Position, c: Position, steps = 12):
     return out.map(p => unproject(p));
 }
 
+/**
+ * A zigzag across the middle of a line, `totalWidth * metersPerUnit` ground meters wide.
+ *
+ * Built in Web Mercator, so the ground size is multiplied by sec(latitude) at the
+ * midpoint; without it the zigzag shrank by cos(latitude), half its width at 60° N.
+ */
 export function generateZigZag(
     centerlineCoords: Coordinate[],
-    totalWidthPx: number,      // visual width (pixels)
-    resolution: number,        // meters per pixel
+    totalWidthUnits: number,
+    metersPerUnit: number,     // ground meters per unit of width
     numTeeth: number = 4
 ): Coordinate[] {
     if (centerlineCoords.length < 2) return [];
@@ -331,8 +342,8 @@ export function generateZigZag(
     const px = -uy;
     const py = ux;
 
-    // Scale dimensions to meters
-    const totalWidth = totalWidthPx * resolution;
+    // Ground meters, then Mercator meters at the midpoint's latitude.
+    const totalWidth = totalWidthUnits * metersPerUnit * mercatorScale(unproject([mx, my])[1]);
     const amplitude = totalWidth * 0.15;
     const halfWidth = totalWidth / 2;
 
@@ -452,10 +463,7 @@ export function simpleLineToCrowbar(coords: Position[],
                     direction = 'right'
 ) {
 
-    if (coords.length !== 2) {
-        console.warn('simpleLineToCrowbar works best with 2-point lines. Use lineStringToCrowbar for complex lines.');
-    }
-
+    // Only the two ends count: a longer line is drawn end to end, which is what its plate asks for.
     const startPoint = coords[0];
     const endPoint = coords[coords.length - 1];
 
@@ -504,10 +512,7 @@ export function passageLineGraphic(coords: Position[],
                    hookLength = 100,
 ) {
 
-    if (coords.length !== 2) {
-        console.warn('simpleLineToCrowbar works best with 2-point lines. Use lineStringToCrowbar for complex lines.');
-    }
-
+    // Only the two ends count: a longer line is drawn end to end, which is what its plate asks for.
     const startPoint = coords[0];
     const endPoint = coords[coords.length - 1];
 

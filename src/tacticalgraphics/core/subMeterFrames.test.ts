@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {Feature, MultiLineString, Position} from 'geojson';
 import {synthesizedBase} from './drawnBase';
 import {renderTacticalGraphic} from './render';

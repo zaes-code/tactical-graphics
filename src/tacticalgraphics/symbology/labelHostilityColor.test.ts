@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Labels may follow their affiliation, and by default do not
  *

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # APP-06 Tables 8-24 and 8-25 — the sector modifiers
  *
@@ -11,7 +12,8 @@
  */
 
 import type {Paint, PaintContext, PaintFeature, ProjectedPosition} from '../core/paint';
-import {resetTacticalGraphicsConfig} from '../core/config';
+import {configureTacticalGraphics, resetTacticalGraphicsConfig} from '../core/config';
+import {standardProperties} from '../core/standards';
 import {supportsHostility} from '../core/symbology';
 import {TacticalGraphicMobility, TacticalGraphicName, TacticalGraphicTerrain} from '../core/type';
 import {getPaintFunction} from './registry';
@@ -215,19 +217,27 @@ describe('the three areas that carry a sector modifier', () => {
         expect(Math.min(...ys)).toBeGreaterThan(textY(paints, 'BOGGY')!);
     });
 
-    it('draws no date-time group on any of the three', () => {
-        // None of them offers the pair, so a `startDate` can only arrive on an imported
-        // bag — and painting a field nobody offered is how one ends up on the map. FM
-        // 1-02.2 does set W - W1 under the limited access area's Sector 1 box; the
-        // graphic follows APP-06, which sets field H in the same box.
-        for (const name of [
-            TacticalGraphicName.LimitedAccessArea,
-            TacticalGraphicName.RestrictedTerrain,
-            TacticalGraphicName.SeverelyRestrictedTerrain,
-        ]) {
+    it('draws no date-time group on the two restricted terrains', () => {
+        // Neither offers the pair, so a `startDate` can only arrive on an imported bag, and
+        // painting a field nobody offered is how one ends up on the map.
+        for (const name of [TacticalGraphicName.RestrictedTerrain, TacticalGraphicName.SeverelyRestrictedTerrain]) {
             const paints = labelPaints(name, {startDate: '021200ZJUN26', endDate: '021800ZJUN26'});
             expect(texts(paints).join(' ')).not.toContain('021200ZJUN26');
         }
+    });
+
+    it("sets W - W1 under the limited access area's modifier in FM 1-02.2's version only", () => {
+        // FM 1-02.2 p176 letters W - W1 where APP-6(E) p461 letters H and MIL-STD-2525E p482 neither.
+        // The order takes the values out of the bag before the paint sees it, as paintGraphic does.
+        const name = TacticalGraphicName.LimitedAccessArea;
+        const dated = () =>
+            texts(labelPaints(name, standardProperties(name, {startDate: '021200ZJUN26', endDate: '021800ZJUN26'}))).join(' ');
+        for (const standards of [['MIL-STD-2525E'], ['APP-6(E)']] as const) {
+            configureTacticalGraphics({standards: [...standards]});
+            expect(dated(), standards[0]).not.toContain('021200ZJUN26');
+        }
+        configureTacticalGraphics({standards: ['FM 1-02.2']});
+        expect(dated()).toContain('021200ZJUN26 -\n021800ZJUN26');
     });
 
     it('offers the Sector 2 word only to the restricted-terrain pair', () => {

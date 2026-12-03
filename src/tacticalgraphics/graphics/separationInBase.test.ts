@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A graphic whose base carries three points states its shape once
  *

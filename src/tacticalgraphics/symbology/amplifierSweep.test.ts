@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Every graphic, with its amplifiers and without them
  *

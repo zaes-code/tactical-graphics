@@ -79,7 +79,7 @@ export class FieldsOfFire extends TacticalGraphicsBase {
      * ends reshape the V — angle and leg length together — while the apex moves the whole
      * graphic, which is why it is a handle at all rather than just a corner.
      */
-    generateHandles(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
+    generateHandles(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
         // The V, so a graphic drawn with two clicks still offers the apex handle that
         // moves it — the handles have to describe what is on the screen.
         const coords = asVee(base.geometry.coordinates);
@@ -88,7 +88,7 @@ export class FieldsOfFire extends TacticalGraphicsBase {
         return this.asMultiPointFeature([...ends, coords[Math.floor(coords.length / 2)]]);
     }
 
-    generateLabels(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
         const coords = asVee(base.geometry.coordinates);
         return this.asMultiPointFeature([coords[0], coords[coords.length - 1]]);
     };

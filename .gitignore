@@ -80,3 +80,5 @@ tmp/plates/
 /site/.vitepress/cache/
 /site/.vitepress/dist/
 /site/.vitepress/preview/
+# drive-edit-mode screenshots
+tmp/edit-*.png

@@ -147,7 +147,12 @@ export default defineConfig(async ({command, mode}) => {
             include: ['src/**/*.test.{ts,tsx}'],
             // The Playwright drivers under `scripts/` and `tmp/` drive a running app and are not
             // unit tests; `dist/` holds built copies of the same suites.
-            exclude: ['node_modules/**', 'dist/**', 'build/**', 'tmp/**'],
+            //
+            // `*.sweep.test.ts` sweeps every graphic across the robustness envelope or the
+            // performance budget and takes minutes, so `npm test` leaves them out and
+            // `npm run test:sweeps` (which sets TG_SWEEPS) runs them alone.
+            exclude: ['node_modules/**', 'dist/**', 'build/**', 'tmp/**', ...(process.env.TG_SWEEPS ? [] : ['src/**/*.sweep.test.ts'])],
+            ...(process.env.TG_SWEEPS ? {include: ['src/**/*.sweep.test.ts']} : {}),
         },
     };
 });

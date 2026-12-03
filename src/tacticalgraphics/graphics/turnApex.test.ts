@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The bend grip is a point on the curve, or it is nothing
  *

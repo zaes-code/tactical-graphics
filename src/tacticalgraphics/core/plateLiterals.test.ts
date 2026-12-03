@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Fixed text the plates print, letter for letter
  *

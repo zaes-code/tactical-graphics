@@ -21,6 +21,8 @@ configureTacticalGraphics({
     obstacleColor: '#00AC00',      // the green itself
     smoothLines: false,            // default false — see below
     enemyLabels: true,             // default true — see below
+    corridorControlPoints: true,   // default true — see below
+    standards: ['MIL-STD-2525E', 'FM 1-02.2', 'APP-6(E)'], // the default order — see below
     autoPlaceLabels: false,        // default false — see below
     minLabelSize: 11,              // px, default unset — see below
 });
@@ -43,6 +45,39 @@ arrows, outside an axis's rails, on the hostile areas and obstacles. APP-06 8.1.
 word so the graphic still reads as hostile where color is not available. Set
 `enemyLabels: false` to rely on the color alone. It changes paint only, so `refreshStyles()`
 applies it.
+
+## Air corridor control points
+
+The air corridors draw a circle with `ACP n` at each turning point, which makes the points easy
+to find and drag. MIL-STD-2525E and FM 1-02.2 gray those circles as explanation rather than part
+of the symbol, so `corridorControlPoints: false` leaves them out and joins the rails at each
+bend. It changes paint only, so `refreshStyles()` applies it.
+
+## Which standard's version
+
+MIL-STD-2525E, FM 1-02.2 and APP-6(E) draw most graphics alike, but not all: APP-6(E), for
+example, sets a country code beside the name on the fire support coordination line where
+MIL-STD-2525E sets the name alone. `standards` is the order of preference. Each graphic is drawn
+as the first standard in the list that defines it, and as that standard's whole version, its
+fields and their text together; a graphic only one standard defines is drawn from that one.
+
+```ts
+configureTacticalGraphics({standards: ['APP-6(E)', 'MIL-STD-2525E', 'FM 1-02.2']}); // NATO first
+graphics.refreshStyles();
+```
+
+A standard left out of the list is tried after the listed ones, in the default order. Values a
+standard does not box stay in the saved graphic and come back when the order changes; the
+properties dialog offers only the fields the chosen version boxes. A dialog of your own that
+rebuilds the amplifiers from `getGraphicFields` should copy the values in `omittedFields(name)`
+through unchanged, or an edit deletes them. `resolveStandard(name)` says
+which standard a graphic is drawn from. It changes paint only, so `refreshStyles()` applies it.
+
+The versions differ in more than fields on some graphics: fixed text (`AO` or `AOO`, `FLOT` at the
+ends of the forward line of own troops or none), color (the overhead wire's purple pylons, the trip
+wire in the identity's color under MIL-STD-2525E), shape (the trip wire's stake glyph and
+envelopment's filled head under APP-6(E)) and placement (safe lane or gap's dates past PT 2 under
+MIL-STD-2525E, a column of T, AM, W and W1 beside the lane under APP-6(E)). `getLabel(name)` returns the chosen version's literal.
 
 ## Label placement
 

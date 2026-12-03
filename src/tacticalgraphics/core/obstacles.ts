@@ -41,6 +41,7 @@
  * its plate's own note reads *"Optional sector 2 defined colour cross hatching"*, which is a
  * user-chosen fill and not the obstacle rule. @see sectorModifierPaints
  */
+import {resolveStandard} from './standards';
 import {TacticalGraphicName} from './type';
 
 /**
@@ -96,7 +97,14 @@ export const OBSTACLE_GRAPHICS: ReadonlySet<TacticalGraphicName> = new Set([
     TacticalGraphicName.ObstacleGroup,
 ]);
 
-/** Whether 8.1.4.3's green applies to this graphic. */
+/**
+ * Whether 8.1.4.3's green applies to this graphic, as the configured standards order draws it.
+ *
+ * One exception follows the order: MIL-STD-2525E's trip wire "shall match the standard identity"
+ * (p588), so drawn as 2525E's version it takes the affiliation's color, where APP-6(E)'s (p624)
+ * is green like every other obstacle.
+ */
 export function drawsAsObstacle(name: TacticalGraphicName | undefined): boolean {
-    return !!name && OBSTACLE_GRAPHICS.has(name);
+    if (!name || !OBSTACLE_GRAPHICS.has(name)) return false;
+    return !(name === TacticalGraphicName.TripWire && resolveStandard(name) === 'MIL-STD-2525E');
 }

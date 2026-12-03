@@ -542,7 +542,7 @@ export class LineGraphicBase implements LineGraphic {
             }
         );
         if (!tacticalGraphic) return;
-        const {graphic, handles, labels} = tacticalGraphic;
+        const {graphic, handles} = tacticalGraphic;
 
         this.graphics.setGeometry(graphic);
         const generated = (handles as MultiPoint).getCoordinates();

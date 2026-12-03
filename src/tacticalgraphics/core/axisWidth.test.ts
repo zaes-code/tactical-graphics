@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The eleven axis arrows keep their width as a coordinate
  *

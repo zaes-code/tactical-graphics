@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Field H, and the plates that place it
  *
@@ -77,12 +78,12 @@ describe('APP-06 150501-150503 — the action areas', () => {
             designation: '02', startDate: '240400ZMAY2026', endDate: '250300ZMAY2026',
         })).join('\n').split('\n');
         expect(lines[0]).toBe('JTAA - 02');
-        expect(lines[1]).toBe('240400ZMAY2026 - 250300ZMAY2026');
+        expect(lines.slice(1)).toEqual(['240400ZMAY2026 -', '250300ZMAY2026']);
     });
 
     it('gives the submarine areas their own literals', () => {
         expect(texts(labelPaints(TacticalGraphicName.SubmarineActionArea, {designation: '02'}))[0]).toBe('SAA - 02');
-        expect(texts(labelPaints(TacticalGraphicName.SubmarineGeneratedActionArea, {designation: '02'}))[0]).toBe('SGAA - 02');
+        expect(texts(labelPaints(TacticalGraphicName.SubmarineGeneratedActionArea, {designation: '02'}))[0]).toBe('SGSA - 02'); // the 2525E version, R-025
     });
 
     it('marks the west and east edges only when the graphic is hostile', () => {

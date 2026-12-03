@@ -44,7 +44,7 @@ export class Boundary implements LineGraphic {
         );
 
         if (!tacticalGraphic) return;
-        const {graphic, handles, labels} = tacticalGraphic;
+        const {graphic, handles} = tacticalGraphic;
 
         this.graphics.setGeometry(graphic as LineString);
         this.handles.setGeometry(handles as MultiPoint);

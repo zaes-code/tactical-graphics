@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {TacticalGraphicName, WIRE_STYLES, renderTacticalGraphic} from '@zaes/tactical-graphics';
 
 const NAMES = Object.values(TacticalGraphicName).filter(n => String(n).startsWith('Wire')) as TacticalGraphicName[];

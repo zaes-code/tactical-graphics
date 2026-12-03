@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A battle position's echelon sits on its south edge, however the ring was drawn
  *

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The renderer-neutral center-symbol registry
  *

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Antitank wall: the obstacle line with its teeth to the right of travel
  *

@@ -1,7 +1,7 @@
 import type {Position} from 'geojson';
 import {TacticalGraphicName} from './type';
 import {baseVertexCount} from './handles';
-import {drawClickCount} from './symbology';
+import {minimumDrawClicks} from './symbology';
 import {normalizeDrawnBase} from './drawnBase';
 
 /**
@@ -24,7 +24,8 @@ import {normalizeDrawnBase} from './drawnBase';
  * `sketch` is lon/lat, the placed points only, never the floating one under the cursor.
  */
 export function drawIsComplete(name: TacticalGraphicName, sketch: Position[]): boolean {
-    const clicks = drawClickCount(name);
+    // The fewest it may end on, which is the full count except where the last click is optional.
+    const clicks = minimumDrawClicks(name);
     if (clicks !== undefined) return sketch.length >= clicks;
     const wanted = baseVertexCount(name);
     return wanted === undefined ? sketch.length >= 2 : normalizeDrawnBase(name, sketch).length === wanted;

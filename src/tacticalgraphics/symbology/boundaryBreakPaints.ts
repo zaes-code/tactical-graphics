@@ -283,8 +283,16 @@ export function contourLineBoundaryPaint(): CardinalPaint {
  * other fills it: if they ever read different fields the ring breaks around text that is
  * not there. That is the whole reason it is a function and not two expressions.
  */
+/**
+ * The dose a contour line prints in its break: field T, the only box MIL-STD-2525E Change 1
+ * Table L-XVIII gives 272200 (its example reads `30cGy`, `100cGy`, `300cGy`).
+ *
+ * APP-06 Table 8-19 boxes it H, and earlier versions of this library offered H, so a file may
+ * carry the dose there; H is still read when T is empty.
+ */
 function contourDose(feature: PaintFeature): string {
-    return amplifierText(feature, (feature.properties.additionalInfo ?? '').trim());
+    const dose = (feature.properties.designation ?? '').trim() || (feature.properties.additionalInfo ?? '').trim();
+    return amplifierText(feature, dose);
 }
 
 /** The dose in that break, over whatever the area's ordinary label paint drew. */

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Where a circle's point 2 is, and what the rim letter does when you zoom out
  *

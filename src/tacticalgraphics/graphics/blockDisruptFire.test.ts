@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # 270501, 270502 and 152100 read the anchor points their plates number
  *

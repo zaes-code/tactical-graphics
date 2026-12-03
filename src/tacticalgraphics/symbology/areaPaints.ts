@@ -75,7 +75,7 @@ export function obstacleAreaPaint(options: {outward: boolean; hatched?: boolean}
     return (feature, context) => {
         if (feature.geometry.type !== 'Polygon') return [];
         const color = lineColorOf(feature);
-        const toothed = feature.geometry.coordinates.map(ring => obstacleRing(ring, context.resolution, options.outward));
+        const toothed = feature.geometry.coordinates.map(ring => obstacleRing(ring, context.resolution, options.outward, context.decorationBounds));
 
         return [{
             geometry: {type: 'Polygon', coordinates: toothed},
@@ -96,7 +96,7 @@ export function fortifiedAreaPaint(): AreaPaint {
         return [{
             geometry: {
                 type: 'Polygon',
-                coordinates: feature.geometry.coordinates.map(ring => fortifiedRing(ring, context.resolution)),
+                coordinates: feature.geometry.coordinates.map(ring => fortifiedRing(ring, context.resolution, context.decorationBounds)),
             },
             stroke: {color: lineColorOf(feature), widthPx: LINE_WIDTH()},
         }];
@@ -112,12 +112,21 @@ export function fortifiedAreaPaint(): AreaPaint {
  * side, so it is built from the unaffiliated default whatever the graphic's
  * hostility. The outline still carries the affiliation.
  */
-export function limitedAccessAreaPaint(): AreaPaint {
+export function limitedAccessAreaPaint(options: {hatchIsLineWork?: boolean} = {}): AreaPaint {
     return feature => {
         const neutral = getColorByHostility(TacticalGraphicHostility.unknown);
+        /*
+         * **The limited access area's hatch is line work**, solid and in the line color, red when
+         * hostile: 2525E p482 draws it as black as the outline. The other members keep the neutral
+         * texture.
+         */
+        const lineColor = lineColorOf(feature);
+        const pattern: HatchSpec = options.hatchIsLineWork
+            ? {kind: 'diagonal', color: lineColor, sizePx: 16, lineWidthPx: 2}
+            : hatch(neutral, 16, 2);
         return [{
             geometry: fillableGeometry(feature),
-            fill: {color: withOpacity(neutral, 0.25), pattern: hatch(neutral, 16, 2)},
+            fill: {color: withOpacity(options.hatchIsLineWork ? lineColor : neutral, 0.25), pattern},
             stroke: {color: lineColorOf(feature), widthPx: LINE_WIDTH(), dashPx: plannedDash(feature)},
         }];
     };
@@ -224,10 +233,13 @@ export function encirclementPaint(): AreaPaint {
         const {heightMap, baseMap, gapMap} = encirclementToothSize(ring, context.resolution);
         const sideSign = ringIsClockwise(ring) ? 1 : -1;
 
+        // The outline runs under the teeth as well, so each tooth is a closed triangle on it. The
+        // outline is the line work as drawn, smoothed when the host smooths lines, so the base of
+        // a tooth follows the curve rather than cutting a chord across it.
         const paints: Paint[] = [{
             geometry: {
                 type: 'MultiLineString',
-                coordinates: paths.map(path => crenellatedPath(path, heightMap, baseMap, gapMap, sideSign)),
+                coordinates: [...paths, ...paths.map(path => crenellatedPath(path, heightMap, baseMap, gapMap, sideSign, context.decorationBounds))],
             },
             stroke: {color: lineColorOf(feature), widthPx: LINE_WIDTH()},
         }];

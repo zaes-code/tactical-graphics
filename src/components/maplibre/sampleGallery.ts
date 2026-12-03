@@ -828,10 +828,3 @@ export function sampleFeatureCollection(
 
     return toSnapshot(features);
 }
-
-
-/** Every graphic the registry cannot paint yet — the remaining port, as a list. */
-export function unpaintableGraphics(): TacticalGraphicName[] {
-    const paintable = new Set<string>(PAINTABLE_GRAPHICS);
-    return (Object.keys(GRAPHIC_CATEGORIES) as TacticalGraphicName[]).filter(n => !paintable.has(n));
-}

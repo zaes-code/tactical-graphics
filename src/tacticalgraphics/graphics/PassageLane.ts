@@ -12,11 +12,11 @@ export class PassageLane extends TacticalGraphicsBase<PointGraphicOptions> {
         return geometryService.passageLineGraphic(base.geometry.coordinates, size);
     }
 
-    generateHandles(base: Feature<LineString>, opts: PointGraphicOptions): Feature<MultiPoint> {
+    generateHandles(base: Feature<LineString>, _opts: PointGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature(base.geometry.coordinates);
     }
 
-    generateLabels(base: Feature<LineString>, opts: PointGraphicOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts: PointGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature([base.geometry.coordinates[0]]);
     }
 

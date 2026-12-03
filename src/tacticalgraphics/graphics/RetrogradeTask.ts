@@ -151,7 +151,7 @@ export class RetrogradeTask extends TacticalGraphicsBase<PointGraphicOptions> {
     }
 
     /** The letter sits at the base of the arc, which is where the unit's location is. */
-    generateLabels(base: Feature<LineString>, opts: PointGraphicOptions): Feature<Point> {
+    generateLabels(base: Feature<LineString>, _opts: PointGraphicOptions): Feature<Point> {
         return this.asPointFeature(base.geometry.coordinates[0]);
     }
 
@@ -213,7 +213,7 @@ export class Exfiltrate extends TacticalGraphicsBase<PointGraphicOptions> {
     }
 
     /** The three anchor points, in the order the standard numbers them. */
-    generateHandles(base: Feature<LineString>, opts: PointGraphicOptions): Feature<MultiPoint> {
+    generateHandles(base: Feature<LineString>, _opts: PointGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature(base.geometry.coordinates.slice(0, 3));
     }
 
@@ -225,7 +225,7 @@ export class Exfiltrate extends TacticalGraphicsBase<PointGraphicOptions> {
      * span runs from point 1 toward point 2 rather than to the next drawn vertex — which
      * on a three-point base is the middle of the curve.
      */
-    generateLabels(base: Feature<LineString>, opts: PointGraphicOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts: PointGraphicOptions): Feature<MultiPoint> {
         const c = base.geometry.coordinates;
         if (c.length < 3) return this.asMultiPointFeature(c.slice(0, 2));
         const path = geometryService.createSCurve(c[0], c[2], c[1]);

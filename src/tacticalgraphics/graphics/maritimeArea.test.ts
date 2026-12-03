@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The two maritime shapes the library did not already have
  *

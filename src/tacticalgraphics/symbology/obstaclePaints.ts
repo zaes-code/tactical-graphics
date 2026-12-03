@@ -158,7 +158,7 @@ export function antiTankWallPaint(): ObstaclePaint {
         const path = drawnPath(feature);
         if (path.length < 2) return [];
         const {heightMap, baseMap, gapMap} = obstacleToothSize(path, false, context.resolution);
-        const coordinates = heightMap > 0 ? crenellatedPath(path, heightMap, baseMap, gapMap, RIGHT_OF_TRAVEL) : path;
+        const coordinates = heightMap > 0 ? crenellatedPath(path, heightMap, baseMap, gapMap, RIGHT_OF_TRAVEL, context.decorationBounds) : path;
         return [{geometry: {type: 'LineString', coordinates}, stroke: {color: lineColorOf(feature), widthPx: LINE_WIDTH()}}];
     };
 }
@@ -282,6 +282,7 @@ export function fortifiedLinePaint(name: TacticalGraphicName): ObstaclePaint {
                     FORTIFIED_CRENEL_PX * scale * context.resolution,
                     FORTIFIED_HEIGHT_PX * scale * context.resolution,
                     'up',
+                    context.decorationBounds,
                 ),
             },
             stroke: {color: lineColorOf(feature), widthPx: LINE_WIDTH(), dashPx: amplifierDash(feature)},

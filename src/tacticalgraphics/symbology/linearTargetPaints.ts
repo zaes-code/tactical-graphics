@@ -54,39 +54,42 @@ function linearTargetPaints(
     const coords = geometry.coordinates;
     if (coords.length < 2) return [];
 
-    const start = coords[0];
-    const end = coords[coords.length - 1];
-    const dx = end[0] - start[0];
-    const dy = end[1] - start[1];
-    const len = Math.hypot(dx, dy);
-    if (len === 0) return [];
-
-    const ux = dx / len;
-    const uy = dy / len;
-    // Counter-clockwise perpendicular unit vector.
-    const px = -uy;
-    const py = ux;
+    // MIL-STD-2525E Line1: two anchor points or more, so the line is the whole path and each
+    // end bar stands square to its own end segment.
+    const path = coords.filter((p, i) => i === 0 || p[0] !== coords[i - 1][0] || p[1] !== coords[i - 1][1]);
+    if (path.length < 2) return [];
 
     const drawRes = feature.drawingResolution ?? context.resolution;
     const barHalfMap = BAR_HALF_PX * drawRes;
+    const endBar = (at: ProjectedPosition, from: ProjectedPosition, to: ProjectedPosition): ProjectedPosition[] => {
+        const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        // Counter-clockwise perpendicular unit vector.
+        const px = -(to[1] - from[1]) / len;
+        const py = (to[0] - from[0]) / len;
+        return [[at[0] + px * barHalfMap, at[1] + py * barHalfMap], [at[0] - px * barHalfMap, at[1] - py * barHalfMap]];
+    };
+    const last = path.length - 1;
 
-    const startTop: ProjectedPosition = [start[0] + px * barHalfMap, start[1] + py * barHalfMap];
-    const startBottom: ProjectedPosition = [start[0] - px * barHalfMap, start[1] - py * barHalfMap];
-    const endTop: ProjectedPosition = [end[0] + px * barHalfMap, end[1] + py * barHalfMap];
-    const endBottom: ProjectedPosition = [end[0] - px * barHalfMap, end[1] - py * barHalfMap];
+    // Posted once at the center of the line (2525E Table L-XIV), measured along the path.
+    const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+    let half = lengths.reduce((sum, l) => sum + l, 0) / 2;
+    let index = 0;
+    while (index < lengths.length - 1 && half > lengths[index]) half -= lengths[index++];
     // The middle of what is on screen when the line's own middle is not. @see midSegmentInView
     const scale = scaleOf(feature, context);
     const gapPx = labelGapPx(LABEL_GAP_PX, scale);
-    const {t: along} = midSegmentInView([start, end], {index: 0, t: 0.5}, context, {
+    const placed = midSegmentInView(path, {index, t: half / lengths[index]}, context, {
         alongPx: (context.measureText(nameLabel, fontStyle) * scale) / 2,
         acrossPx: gapPx + (BASE_FONT_SIZE_PX + belowLines.length * LINE_HEIGHT_PX) * scale,
     });
-    const center: ProjectedPosition = [start[0] + dx * along, start[1] + dy * along];
+    const start = path[placed.index];
+    const end = path[placed.index + 1] ?? path[placed.index];
+    const center: ProjectedPosition = [start[0] + (end[0] - start[0]) * placed.t, start[1] + (end[1] - start[1]) * placed.t];
 
     const paints: Paint[] = [{
         geometry: {
             type: 'MultiLineString',
-            coordinates: [[start, end], [startTop, startBottom], [endTop, endBottom]],
+            coordinates: [path, endBar(path[0], path[0], path[1]), endBar(path[last], path[last - 1], path[last])],
         },
         stroke: {color: lineColorOf(feature), widthPx: LINE_WIDTH(), dashPx: amplifierDash(feature)},
     }];

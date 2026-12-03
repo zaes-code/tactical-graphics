@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {configureTacticalGraphics} from '../core/config';
 import {getLabelFillColor} from '../core/symbology';
 import {TacticalGraphicHostility, TacticalGraphicName} from '../core/type';

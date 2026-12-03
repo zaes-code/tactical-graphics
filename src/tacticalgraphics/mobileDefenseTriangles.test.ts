@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Mobile defense's teeth stay equilateral at every size
  *

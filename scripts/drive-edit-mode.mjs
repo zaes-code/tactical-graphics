@@ -7,9 +7,12 @@
  * are not subject to that limit. Still, each engine gets a fresh page.
  */
 import {chromium} from 'playwright';
+import fs from 'fs';
 
 const URL = process.env.APP_URL ?? 'http://localhost:3000/';
-const OUT = process.env.OUT_DIR ?? '.';
+// Probe output, never the repo root: nine screenshots were committed from there once.
+const OUT = process.env.OUT_DIR ?? 'tmp';
+fs.mkdirSync(OUT, {recursive: true});
 const failures = [];
 const notes = [];
 

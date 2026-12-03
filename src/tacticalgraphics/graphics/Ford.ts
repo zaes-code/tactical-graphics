@@ -89,8 +89,7 @@ export class Ford extends TacticalGraphicsBase {
         return this.asMultiPointFeature([coords[0], coords[coords.length - 1], leftArrowBase[leftArrowBase.length - 1]]);
     }
 
-    generateLabels(base: Feature<LineString>, opts?: MovementGraphicOptions): Feature<MultiPoint> {
-        let size: number = opts?.size || 20;
+    generateLabels(_base: Feature<LineString>, _opts?: MovementGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature([]);
     }
 }
@@ -121,8 +120,7 @@ export class FordHard extends TacticalGraphicsBase {
         return this.asMultiPointFeature([coords[0], coords[coords.length - 1], leftArrowBase[leftArrowBase.length - 1]]);
     }
 
-    generateLabels(base: Feature<LineString>, opts?: MovementGraphicOptions): Feature<MultiPoint> {
-        let size: number = opts?.size || 20;
+    generateLabels(_base: Feature<LineString>, _opts?: MovementGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature([]);
     }
 }

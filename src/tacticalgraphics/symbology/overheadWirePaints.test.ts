@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The two obstacle symbols added in 4.0.0
  *
@@ -10,7 +11,7 @@
  */
 
 import type {PaintContext, PaintFeature, ProjectedPosition} from '../core/paint';
-import {resetTacticalGraphicsConfig} from '../core/config';
+import {configureTacticalGraphics, resetTacticalGraphicsConfig} from '../core/config';
 import {TacticalGraphicName} from '../core/type';
 import {getPaintFunction} from './registry';
 import {formatLaneWidth, PYLON_HEIGHT_PX} from './overheadWirePaints';
@@ -139,6 +140,9 @@ describe('APP-06 282003 — overhead wire', () => {
 
 describe('APP-06 290600 — safe lane or gap', () => {
     const NAME = TacticalGraphicName.SafeLaneOrGap;
+    // APP-6(E)'s version; MIL-STD-2525E's is the passage lane's drawing, tested in standardsOrder.test.ts.
+    beforeEach(() => configureTacticalGraphics({standards: ['APP-6(E)']}));
+    afterEach(() => resetTacticalGraphicsConfig());
     const ENTRY: ProjectedPosition = [0, 0];
     const EXIT: ProjectedPosition = [0, -20_000];
 
@@ -170,7 +174,7 @@ describe('APP-06 290600 — safe lane or gap', () => {
     it('stacks T, AM and the date range, in that order', () => {
         const marks = texts(NAME, lane({designation: 'LANE ALPHA', width: 4.5, startDate: 'A', endDate: 'B'}), context());
         expect(marks).toHaveLength(1);
-        expect(marks[0].split('\n')).toEqual(['LANE ALPHA', '4.5M', 'A - B']);
+        expect(marks[0].split('\n')).toEqual(['LANE ALPHA', '4.5M', 'A -', 'B']);
     });
 
     it('leaves out whichever of them is unset, without a blank line', () => {
@@ -264,7 +268,7 @@ describe('APP-06 290600 — safe lane or gap', () => {
         // own behind the fishtail. It has to be off here, or one lane shows its dates in
         // two places.
         const marks = texts(NAME, lane({startDate: 'A', endDate: 'B'}), context());
-        expect(marks.filter(t => t.includes('A - B'))).toHaveLength(1);
+        expect(marks.filter(t => t.includes('A -\nB'))).toHaveLength(1);
     });
 });
 

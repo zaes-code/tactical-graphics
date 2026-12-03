@@ -589,7 +589,10 @@ export class NativeLayerRenderer {
         const started = performance.now();
         const resolution = resolutionOf(this.map);
         // Rebuilt on `moveend` as well as on zoom, so a label moved onto the view follows a pan.
-        const context: PaintContext = {resolution, measureText: this.measureText, view: this.viewBounds()};
+        const view = this.viewBounds();
+        // Decorations reach one view past each edge, as far as `visibleGraphics` keeps graphics,
+        // so a pan shows teeth already there until `moveend` repaints. @see PaintContext.decorationBounds
+        const context: PaintContext = {resolution, measureText: this.measureText, view, decorationBounds: paddedByView(view)};
 
         // Bucketed per graphic rather than in one pass, so each feature can be stamped
         // with the graphic it came from — which is what makes a rendered mark
@@ -1377,4 +1380,11 @@ function measureFeatures(
             },
         },
     ];
+}
+
+/** `view` grown by its own width and height on every side. */
+function paddedByView(view: ProjectedBounds): ProjectedBounds {
+    const padX = view.maxX - view.minX;
+    const padY = view.maxY - view.minY;
+    return {minX: view.minX - padX, minY: view.minY - padY, maxX: view.maxX + padX, maxY: view.maxY + padY};
 }

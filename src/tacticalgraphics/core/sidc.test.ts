@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A graphic's symbol identification code
  *
@@ -102,8 +103,20 @@ describe('buildGraphicSidc', () => {
     });
 
     it('writes mobility in the sector 1 digits, ahead of any mine type', () => {
-        const sidc = buildGraphicSidc({name: TacticalGraphicName.PhaseLine, mobility: TacticalGraphicMobility.dismounted, mineType: TacticalGraphicMineType.antitank})!;
+        const sidc = buildGraphicSidc({name: TacticalGraphicName.PhaseLine, mobility: TacticalGraphicMobility.dismounted, mineType: TacticalGraphicMineType.antitank}, {standard: 'APP-06(E)(2)'})!;
         expect(digits(sidc, 17, 18)).toBe('51');
+    });
+
+    it('writes only what MIL-STD-2525E defines in a 2525E code (Tables A-XXXVI and A-XXXVII)', () => {
+        for (const standard of ['MIL-STD-2525E', 'MIL-STD-2525E(1)'] as const) {
+            const terrain = buildGraphicSidc({name: TacticalGraphicName.RestrictedTerrain, mobility: TacticalGraphicMobility.dismounted, terrain: TacticalGraphicTerrain.urban}, {standard})!;
+            expect(digits(terrain, 17, 18)).toBe('00');
+            expect(digits(terrain, 19, 20)).toBe('00');
+            const tracked = buildGraphicSidc({name: TacticalGraphicName.RestrictedTerrain, mobility: TacticalGraphicMobility.tracked}, {standard})!;
+            expect(digits(tracked, 17, 18)).toBe('03');
+        }
+        const app6 = buildGraphicSidc({name: TacticalGraphicName.RestrictedTerrain, mobility: TacticalGraphicMobility.dismounted, terrain: TacticalGraphicTerrain.urban}, {standard: 'APP-06(E)(2)'})!;
+        expect(digits(app6, 17, 20)).toBe('5101');
     });
 
     it('codes every graphic that has an entity code, and nothing else', () => {
@@ -172,7 +185,7 @@ describe('parseGraphicSidc', () => {
     });
 
     it('reads mobility or mine type in digits 17-18 and terrain in 19-20', () => {
-        const restricted = buildGraphicSidc({name: TacticalGraphicName.RestrictedTerrain, mobility: TacticalGraphicMobility.dismounted, terrain: TacticalGraphicTerrain.water})!;
+        const restricted = buildGraphicSidc({name: TacticalGraphicName.RestrictedTerrain, mobility: TacticalGraphicMobility.dismounted, terrain: TacticalGraphicTerrain.water}, {standard: 'APP-06(E)(2)'})!;
         expect(parseGraphicSidc(restricted).properties).toMatchObject({mobility: TacticalGraphicMobility.dismounted, terrain: TacticalGraphicTerrain.water});
         expect(parseGraphicSidc(restricted).properties.mineType).toBeUndefined();
         const mined = buildGraphicSidc({name: TacticalGraphicName.MinedArea, mineType: TacticalGraphicMineType.wideAreaAntitank})!;
@@ -182,7 +195,8 @@ describe('parseGraphicSidc', () => {
 
     it('reads digits 17-20 of a 2525E or APP-06(E) code as a common modifier when digits 21-22 say so (Annex A.13)', () => {
         for (const standard of ['MIL-STD-2525E', 'APP-06(E)(1)', 'MIL-STD-2525E(1)', 'APP-06(E)(2)'] as const) {
-            const mined = buildGraphicSidc({name: TacticalGraphicName.MinedArea, mineType: TacticalGraphicMineType.wideAreaAntitank, terrain: TacticalGraphicTerrain.water}, {standard, length: 30})!;
+            // Built as APP-06(E) to carry the terrain, then stamped with each edition's version digits.
+            const mined = SIDC_VERSIONS[standard] + buildGraphicSidc({name: TacticalGraphicName.MinedArea, mineType: TacticalGraphicMineType.wideAreaAntitank, terrain: TacticalGraphicTerrain.water}, {standard: 'APP-06(E)(2)', length: 30})!.slice(2);
             expect(parseGraphicSidc(mined)).toMatchObject({mineType: TacticalGraphicMineType.wideAreaAntitank, terrain: TacticalGraphicTerrain.water});
             expect(parseGraphicSidc(mined.slice(0, 20) + '11' + mined.slice(22))).toMatchObject({sector1: '18', sector2: '02', mobility: undefined, mineType: undefined, terrain: undefined});
             expect(parseGraphicSidc(mined.slice(0, 20) + '10' + mined.slice(22))).toMatchObject({mineType: undefined, terrain: TacticalGraphicTerrain.water});

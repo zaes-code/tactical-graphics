@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The two-rail crossings, placed instead of offset
  *

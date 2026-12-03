@@ -133,7 +133,7 @@ export class CrossedMissionTask extends TacticalGraphicsBase<PointGraphicOptions
         return this.asMultiPointFeature([edge, center]);
     }
 
-    generateLabels(base: Feature<Point>, opts: PointGraphicOptions): Feature<Point> {
+    generateLabels(base: Feature<Point>, _opts: PointGraphicOptions): Feature<Point> {
         return this.asPointFeature(base.geometry.coordinates);
     }
 }

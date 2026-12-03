@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A corridor's leg designation keeps its prefix when it is too small to read
  *

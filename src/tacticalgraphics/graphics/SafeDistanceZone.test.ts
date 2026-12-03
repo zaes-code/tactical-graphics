@@ -1,3 +1,4 @@
+// @vitest-environment node
 import geometryService from '../core/GeometryService';
 import {defaultStandoffMetres, MINIMUM_SAFE_DISTANCE_DEFAULT_STANDOFF_PX} from './SafeDistanceZone';
 import {renderTacticalGraphic} from '../core/render';

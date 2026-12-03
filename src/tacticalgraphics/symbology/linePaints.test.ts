@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A hostile supporting attack keeps its ENY when its label is too small to read
  *
@@ -151,17 +152,21 @@ describe('direction of attack dates follow a bend under a short last leg', () =>
             context,
         );
         const dates = paints.filter(p => p.text?.kind === 'amplifier' && p.text.fill !== 'rgba(0,0,0,0)');
-        // They fit on the long leg, so they are one label turned to that leg, not to the last.
-        expect(dates).toHaveLength(1);
-        expect(dates[0].text!.rotation).toBeCloseTo(-Math.atan2(-300, 400), 6);
+        // W - over W1 (R-009): two lines, each fitting on the long leg, so each is one label
+        // turned to that leg, not to the last.
+        expect(dates.map(p => p.text!.text)).toEqual(['011200ZOCT26 -', '021800ZOCT26']);
+        for (const date of dates) expect(date.text!.rotation).toBeCloseTo(-Math.atan2(-300, 400), 6);
         const off = ([x, y]: number[]) => Math.min(...route.slice(1).map((b, i) => {
             const a = route[i];
             const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
             const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)));
             return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
         }));
-        const d = dates.map(p => off(p.geometry.coordinates as number[]));
-        expect(Math.max(...d)).toBeLessThan(40);
-        expect(Math.min(...d)).toBeGreaterThan(15);
+        const [first, second] = dates.map(p => off(p.geometry.coordinates as number[]));
+        expect(first).toBeGreaterThan(15);
+        expect(first).toBeLessThan(40);
+        // The second line one line further below the route.
+        expect(second - first).toBeGreaterThan(10);
+        expect(second - first).toBeLessThan(30);
     });
 });

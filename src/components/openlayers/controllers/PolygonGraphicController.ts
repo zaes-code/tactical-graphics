@@ -148,7 +148,7 @@ export class PolygonGraphicController implements TacticalGraphicHandler {
         this.graphic.setBaseFeature(translated);
     }
 
-    onResolutionChangeFunc(e: ObjectEvent): void {
+    onResolutionChangeFunc(_e: ObjectEvent): void {
     }
 
     getSymbolId(): string {

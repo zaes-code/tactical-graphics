@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Where the capture arrow leaves its circle
  *

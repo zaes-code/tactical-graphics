@@ -17,7 +17,7 @@
  * rather than against the six names: **whatever OpenLayers ends on the second click, the
  * library has to say so.**
  */
-import {TacticalGraphicName, baseVertexCount, drawsByAnchorClicks, drawsCentreToEdge, drawsEndToEnd, drawsInTwoClicks, dropSizePx, frameFromDrag, listTacticalGraphicNames, usesDrawnAnchors}
+import {TacticalGraphicName, baseVertexCount, drawClickCount, drawsByAnchorClicks, drawsCentreToEdge, drawsEndToEnd, drawsInTwoClicks, dropSizePx, frameFromDrag, listTacticalGraphicNames, minimumDrawClicks, usesDrawnAnchors}
     from '@zaes/tactical-graphics';
 import {getController} from './controllerRegistry';
 import {MissionTaskController, PointDropController} from './controllers/MissionTaskController';
@@ -81,18 +81,18 @@ describe('a centre-to-edge draw is a library fact', () => {
         expect(unaccounted).toEqual([]);
     });
 
-    it('excludes contain, whose two clicks are the two points its plate marks', () => {
+    it('leaves contain out, since its two or three points are drawn as a line', () => {
         /*
-         * 151204's Draw Rules say it twice — *"Points 1 and 2 define the endpoints of the
-         * semicircle's opening"* and *"Points 1 and 2 determine the diameter"* — and its
-         * Template letters `PT. 1` and `PT. 2` against those two ends and nothing against
-         * the centre. It was drawn centre-to-edge with the other five, which stored the
-         * right anchors by a gesture the standard does not describe: a user following the
-         * Draw Rules got a symbol twice the size, a quarter turn round.
+         * 151204's Draw Rules make points 1 and 2 the ends of the semicircle's opening, and
+         * 2525E p488 adds an arrow from a third. It was drawn end to end with a frame read off
+         * the two clicks, which had nowhere to keep a third point, so it is a drawn line now:
+         * two clicks for the opening, an optional third for the arrow's tail.
          */
-        expect(usesDrawnAnchors(TacticalGraphicName.Contain)).toBe(true);
-        expect(drawsEndToEnd(TacticalGraphicName.Contain)).toBe(true);
+        expect(usesDrawnAnchors(TacticalGraphicName.Contain)).toBe(false);
+        expect(drawsEndToEnd(TacticalGraphicName.Contain)).toBe(false);
         expect(drawsCentreToEdge(TacticalGraphicName.Contain)).toBe(false);
+        expect(drawClickCount(TacticalGraphicName.Contain)).toBe(3);
+        expect(minimumDrawClicks(TacticalGraphicName.Contain)).toBe(2);
     });
 
     it('leaves the other five centre-to-edge, and that is a decision rather than an oversight', () => {
@@ -109,20 +109,10 @@ describe('a centre-to-edge draw is a library fact', () => {
         }
     });
 
-    it('halves the reach and turns a quarter for an end-to-end drag, and passes a centre-to-edge one through', () => {
-        /*
-         * **The numbers, because a plausible frame is the failure mode.** A drag of 1000 m
-         * at 30 degrees describes a contain whose centre is 500 m along that bearing, whose
-         * size is 500 m, and whose rotation is 120 — the quarter turn that puts the two
-         * clicks on the opening's ends. Getting the sign of that turn backwards mirrors the
-         * `C`, which is a different symbol and a believable picture.
-         */
-        expect(frameFromDrag(TacticalGraphicName.Contain, 1000, 30)).toEqual({
-            reach: 500,
-            bearingDeg: 30,
-            size: 500,
-            rotation: 120,
-        });
+    it('draws nothing end to end now, and passes a centre-to-edge drag through', () => {
+        // Contain was the one end-to-end draw, and it is a drawn line now. The predicate stays,
+        // empty, so a graphic falling back into that model shows up here.
+        expect(names.filter(drawsEndToEnd)).toEqual([]);
         expect(frameFromDrag(TacticalGraphicName.Turn, 1000, 30)).toEqual({
             reach: 0,
             bearingDeg: 30,
@@ -182,7 +172,6 @@ describe('a centre-to-edge draw is a library fact', () => {
         for (const name of names.filter(usesDrawnAnchors).filter(drawsWithACircle)) {
             expect(drawsInTwoClicks(name)).toBe(true);
         }
-        expect(drawsInTwoClicks(TacticalGraphicName.Contain)).toBe(true);
         // ...and it is still false for the one-click drop, which is the other half.
         expect(drawsInTwoClicks(TacticalGraphicName.Demonstration)).toBe(false);
     });

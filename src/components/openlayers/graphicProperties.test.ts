@@ -130,6 +130,9 @@ describe('style functions read amplifiers off the feature', () => {
  * without the constant changing. Nothing failed loudly, which is why this is a
  * test rather than a code comment.
  */
+// Some tests choose a standards order; none may leak into the next.
+afterEach(() => resetTacticalGraphicsConfig());
+
 describe('route traffic arrows scale with the configured line width', () => {
     afterEach(resetTacticalGraphicsConfig);
 
@@ -209,7 +212,7 @@ describe('obstacle area amplifiers', () => {
         const text = block(TacticalGraphicName.ObstacleFreeArea, {
             designation: 'T-1', startDate: '021200ZJUN26', endDate: '021800ZJUN26',
         });
-        expect(text.split('\n')).toEqual(['FREE', 'T-1', '021200ZJUN26 - 021800ZJUN26']);
+        expect(text.split('\n')).toEqual(['FREE', 'T-1', '021200ZJUN26 -', '021800ZJUN26']);
     });
 
     it('keeps FREE when nothing has been filled in — it is part of the symbol', () => {
@@ -220,7 +223,7 @@ describe('obstacle area amplifiers', () => {
         const text = block(TacticalGraphicName.ObstacleRestrictedArea, {
             designation: 'T-2', startDate: '021200ZJUN26', endDate: '021800ZJUN26',
         });
-        expect(text.split('\n')).toEqual(['T-2', '021200ZJUN26 - 021800ZJUN26']);
+        expect(text.split('\n')).toEqual(['T-2', '021200ZJUN26 -', '021800ZJUN26']);
     });
 
     it('renders nothing for a restricted area with no amplifiers', () => {
@@ -323,7 +326,10 @@ describe('the sector-modifier fields, and where the Remarks column allows them',
         },
     );
 
-    it('gives the limited access area Sector 1 and field H, and nothing more', () => {
+    it('gives the limited access area Sector 1, and field H where the standard boxes it', () => {
+        // MIL-STD-2525E p482 sets the Sector 1 modifier alone; APP-6(E) p461 adds field H below it.
+        expect(getGraphicFields(TacticalGraphicName.LimitedAccessArea).additionalInfo).toBe(false);
+        configureTacticalGraphics({standards: ['APP-6(E)']});
         const fields = getGraphicFields(TacticalGraphicName.LimitedAccessArea);
         expect(fields.mobility).toBe(true);
         expect(fields.additionalInfo).toBe(true);

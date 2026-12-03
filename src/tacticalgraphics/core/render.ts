@@ -21,6 +21,7 @@
  */
 
 import {dashedPartsOf} from './dashedParts';
+import {filledPartsOf} from './filledParts';
 import {Feature, FeatureCollection, GeoJsonProperties, Geometry, Position} from 'geojson';
 import * as turf from './turf';
 import {TacticalGraphicsRegistry} from './TacticalGraphicsRegistry';
@@ -714,12 +715,109 @@ function hasValidPositions(geometry: Geometry | null): boolean {
 
 /**
  * Stamps `dashedParts` on a graphic whose line work is partly dashed as the symbol itself,
- * so a consumer drawing this GeoJSON directly knows which lines to break. @see DASHED_PARTS
+ * and `filledParts` on one with closed rings drawn solid, so a consumer drawing this GeoJSON
+ * directly knows which lines to break and which rings to fill. @see DASHED_PARTS, FILLED_PARTS
  */
 function withDashedParts(feature: Feature, name: TacticalGraphicName | string): Feature {
     const parts = dashedPartsOf(name);
     if (parts.length) feature.properties = {...feature.properties, dashedParts: [...parts]};
+    const filled = filledPartsOf(name);
+    if (filled.length) feature.properties = {...feature.properties, filledParts: [...filled]};
     return feature;
+}
+
+/** The numeric fields checked before a generator sees them, and whether each must be above zero. */
+const NUMERIC_FIELDS = {rotation: false, radius: true, width: true, length: true, decorationSize: true} as const;
+
+/**
+ * `props` with its numeric fields checked, and a whole or decimal number written as a string
+ * read as that number.
+ *
+ * Without this a `NaN` or `Infinity` reached turf and came back as "coordinates must contain
+ * numbers. Check that its control points are distinct", which blames the points; a radius of
+ * zero drew every position on the center and called it a success; and a negative radius drew
+ * the symbol flipped. Each is now an error that names the field. A string such as `"90"` is the
+ * same number a hand-edited or text-typed file meant, so it is read rather than refused.
+ *
+ * Returns `props` itself when nothing needed converting.
+ */
+function checkedNumbers(props: TacticalGraphicProperties): TacticalGraphicProperties {
+    let converted: Record<string, unknown> | undefined;
+    for (const [field, positive] of Object.entries(NUMERIC_FIELDS)) {
+        const value = (props as unknown as Record<string, unknown>)[field];
+        if (value === undefined) continue;
+        let number = value;
+        if (typeof value === 'string' && value.trim() !== '') {
+            number = Number(value);
+            (converted ??= {...props})[field] = number;
+        }
+        if (typeof number !== 'number' || !Number.isFinite(number)) {
+            throw new TacticalGraphicError(
+                `Graphic "${props.name}" has "${field}" set to ${typeof value === 'string' ? JSON.stringify(value) : String(value)}; it must be a finite number.`,
+                props.name,
+            );
+        }
+        if (positive && number <= 0) {
+            throw new TacticalGraphicError(`Graphic "${props.name}" has "${field}" set to ${number}; it must be greater than zero (meters).`, props.name);
+        }
+    }
+    return (converted as unknown as TacticalGraphicProperties | undefined) ?? props;
+}
+
+/** Every position in a geometry, flattened. Throws when the nesting is not a geometry's. */
+function basePositions(geometry: Geometry): unknown[][] {
+    const out: unknown[][] = [];
+    const walk = (c: unknown, depth: number) => {
+        if (!Array.isArray(c)) throw new Error('not an array');
+        if (depth === 0) out.push(c);
+        else c.forEach(x => walk(x, depth - 1));
+    };
+    const depth = {Point: 0, MultiPoint: 1, LineString: 1, MultiLineString: 2, Polygon: 2, MultiPolygon: 3} as Record<string, number>;
+    if (!(geometry.type in depth)) return out;
+    walk((geometry as {coordinates?: unknown}).coordinates, depth[geometry.type]);
+    return out;
+}
+
+/**
+ * Refuses a base no generator can draw a symbol from, before one is asked to.
+ *
+ * Without it a line with no positions came back as empty geometry and success on some graphics
+ * and as "positions that are not coordinates" on others, a ring of three positions threw
+ * "reading '0'", a ring with every vertex on one spot drew a collapsed area, and a latitude of 95
+ * was drawn off the globe.
+ *
+ * **A line of one position, or of repeated ones, is deliberately let through.** It is what a draw
+ * hands over between the first click and the second, the engines render on every pointer move,
+ * and each generator answers it with nothing or with what the clicks so far settle; a throw there
+ * is a broken draw gesture. (`wireDegenerate.test.ts` and the swept-arc previews pin this.) Nor
+ * is the stored vertex count checked: forty line graphics draw from one fewer than
+ * `baseVertexCount`, because their generators complete what is missing. Longitude is not
+ * range-checked: a base unwrapped across the antimeridian, or clicked on a world copy, runs past
+ * 180 and is valid.
+ */
+function checkBase(name: string, geometry: Geometry): void {
+    const refuse = (why: string) => new TacticalGraphicError(`Graphic "${name}" cannot be drawn from this base: ${why}.`, name);
+    let positions: unknown[][];
+    try {
+        positions = basePositions(geometry);
+    } catch {
+        throw refuse(`its ${geometry.type} coordinates are not nested as GeoJSON requires`);
+    }
+    positions.forEach(p => {
+        if (p.length < 2 || !p.every(n => typeof n === 'number' && Number.isFinite(n))) {
+            throw refuse(`position ${JSON.stringify(p)} is not a pair of finite numbers`);
+        }
+        if (Math.abs(p[1] as number) > 90) throw refuse(`latitude ${p[1]} is outside -90 to 90`);
+    });
+    if (geometry.type === 'LineString' && geometry.coordinates.length === 0) throw refuse('the line has no positions');
+    if (geometry.type === 'Polygon') {
+        if (!geometry.coordinates.length) throw refuse('the polygon has no ring');
+        const short = geometry.coordinates.find(ring => ring.length < 4);
+        if (short) throw refuse(`a polygon ring needs at least 4 positions (first and last the same), and one has ${short.length}`);
+    }
+    if (geometry.type === 'Polygon' && new Set(positions.map(p => `${p[0]},${p[1]}`)).size < 2) {
+        throw refuse('every vertex of the area is on the same spot');
+    }
 }
 
 /**
@@ -737,8 +835,13 @@ function withDashedParts(feature: Feature, name: TacticalGraphicName | string): 
  * @param overrides Generator options that win over the feature's properties.
  * @throws {TacticalGraphicError} if the config is missing, names an unknown
  *         graphic, the geometry type doesn't suit that graphic, a one-point graphic
- *         has no `radius`, or the base cannot be drawn (every control point on one
- *         spot, for instance). Invalid GeoJSON is never returned.
+ *         has no `radius`, `rotation` is not a finite number, `radius`, `width`,
+ *         `length` or `decorationSize` is not a finite number above zero (a numeric
+ *         string is read as its number), a position is not finite or has a latitude
+ *         outside -90 to 90, a line has no positions, a polygon ring has fewer than 4
+ *         or every vertex on one spot, or the generator cannot draw the base. A line of
+ *         one position or of repeated ones is a draw in progress and is not refused.
+ *         Invalid GeoJSON is never returned.
  */
 export function renderTacticalGraphic(feature: Feature, overrides?: Partial<GraphicOptions>): TacticalGraphicRender {
     const props = readTacticalGraphicProperties(feature);
@@ -772,13 +875,16 @@ export function renderTacticalGraphic(feature: Feature, overrides?: Partial<Grap
         );
     }
 
-    const options = toGraphicOptions(props, overrides);
+    const checked = checkedNumbers(props);
+    checkBase(checked.name, feature.geometry);
+
+    const options = toGraphicOptions(checked, overrides);
     // The editors always stamp a radius; a hand-built feature or an imported file may not,
     // and turf's "coordinates must contain numbers" names neither the field nor the graphic.
     if (generator.requiresRadius && feature.geometry.type === 'Point' && !Number.isFinite(options.size)) {
         throw new TacticalGraphicError(
-            `Graphic "${props.name}" is drawn from one point and needs "properties.${TACTICAL_GRAPHIC_KEY}.radius" (meters) to size it.`,
-            props.name,
+            `Graphic "${checked.name}" is drawn from one point and needs "properties.${TACTICAL_GRAPHIC_KEY}.radius" (meters) to size it.`,
+            checked.name,
         );
     }
 
@@ -786,7 +892,7 @@ export function renderTacticalGraphic(feature: Feature, overrides?: Partial<Grap
     // throws from deep inside turf or comes back with `NaN` and `null` positions. Both leave as
     // one error that names the graphic, and invalid GeoJSON never leaves at all.
     const cannotDraw = (why: string) =>
-        new TacticalGraphicError(`Graphic "${props.name}" cannot be drawn from this base: ${why}. Check that its control points are distinct.`, props.name);
+        new TacticalGraphicError(`Graphic "${checked.name}" cannot be drawn from this base: ${why}. Check that its control points are distinct.`, checked.name);
     let rendered;
     try {
         rendered = generator.generate(feature, options);
@@ -798,11 +904,11 @@ export function renderTacticalGraphic(feature: Feature, overrides?: Partial<Grap
     }
 
     return {
-        name: props.name,
+        name: checked.name,
         base: feature,
-        graphic: withDashedParts(tag(rendered.graphic, props, 'graphic'), props.name),
-        labels: tag(rendered.labels, props, 'label'),
-        handles: tag(rendered.handles, props, 'handle'),
+        graphic: withDashedParts(tag(rendered.graphic, checked, 'graphic'), checked.name),
+        labels: tag(rendered.labels, checked, 'label'),
+        handles: tag(rendered.handles, checked, 'handle'),
     };
 }
 

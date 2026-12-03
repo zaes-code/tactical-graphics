@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * A host can keep decorations whole on a small graphic. @see getFullSizeDecorations
  */

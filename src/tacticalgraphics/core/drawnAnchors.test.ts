@@ -13,7 +13,7 @@
  * would drift the symbol every time it was touched.
  */
 
-import {allowedGestures,TacticalGraphicName, drawnAnchorFrame, drawnAnchors, listTacticalGraphicNames, rotationAnchor, usesDrawnAnchors} from '../index';
+import {allowedGestures, TacticalGraphicName, TURN_ARC_BEND, drawnAnchorFrame, drawnAnchors, listTacticalGraphicNames, rotationAnchor, usesDrawnAnchors} from '../index';
 
 const CENTER: [number, number] = [12, 34];
 const SIZE = 40_000;
@@ -74,7 +74,8 @@ describe('the round trip', () => {
      * existed: the number moved and the picture did not.
      */
     it.each([
-        [TacticalGraphicName.Turn, 0.75],
+        // A turn's bend is the 90 degree arc's, so what it carries back is the side.
+        [TacticalGraphicName.Turn, -TURN_ARC_BEND],
         [TacticalGraphicName.Envelopment, 0.3],
     ])('carries %s\'s bend through the round trip', (name, bend) => {
         const anchors = drawnAnchors(name, {center: CENTER, size: SIZE, rotation: 0, bend});

@@ -10,11 +10,12 @@
  * echelon is the documented exception that stays black; these are not it.)
  */
 
-import type {Paint, PaintContext, PaintFeature, ProjectedPosition} from '../core/paint';
+import type {Paint, PaintContext, PaintFeature, ProjectedBounds, ProjectedPosition} from '../core/paint';
 import {HALO_WIDTH, LINE_WIDTH, fontStyle, getLabelHaloColor} from '../core/symbology';
-import {TacticalGraphicEchelon, TacticalGraphicStatus} from '../core/type';
+import {TacticalGraphicEchelon, TacticalGraphicName, TacticalGraphicStatus} from '../core/type';
+import {omittedFields} from '../core/standards';
 import {cutGapAlongPath, decorationScale, gapFits, joinedAtSeam, pathLength, runVector, splitAtCorners, splitPathAroundAll} from './decorations';
-import {PLANNED_DASH_PX, lineColorOf, scaleOf, labelColorOf} from './paintFunctions';
+import {PLANNED_DASH_PX, areaOutlinePaint, lineColorOf, scaleOf, labelColorOf} from './paintFunctions';
 import {midSegmentInView} from './viewFollow';
 import {labelGapPx} from './labelFit';
 
@@ -475,8 +476,12 @@ export function echelonMarks(
  * the same shape-relative rule as the rest now, measured across the whole outline
  * because what arrives here is already broken into segments rather than one
  * closed ring.
+ *
+ * With `bounds`, a segment whose ties would all fall outside it is stepped over
+ * rather than drawn: every tie keeps the place it has on the whole outline, so
+ * nothing on screen moves as the view pans. @see PaintContext.decorationBounds
  */
-function crossTies(outline: ProjectedPosition[][], resolution: number, color: string): Paint[] {
+export function crossTies(outline: ProjectedPosition[][], resolution: number, color: string, bounds?: ProjectedBounds): Paint[] {
     const flat = outline.flat();
     const scale = decorationScale(flat, true, resolution, CROSS_TIE_PX);
     if (scale <= 0) return [];
@@ -498,6 +503,19 @@ function crossTies(outline: ProjectedPosition[][], resolution: number, color: st
 
             const segStart = traveled;
             const segEnd = traveled + segLen;
+            if (
+                bounds &&
+                (Math.max(p1[0], p2[0]) < bounds.minX - length ||
+                    Math.min(p1[0], p2[0]) > bounds.maxX + length ||
+                    Math.max(p1[1], p2[1]) < bounds.minY - length ||
+                    Math.min(p1[1], p2[1]) > bounds.maxY + length)
+            ) {
+                // Off the view: the ties this segment holds are counted, not drawn.
+                // Stepped one spacing at a time, as below, so the ties after it land on exactly the same places.
+                while (lastTie + spacing <= segEnd) lastTie += spacing;
+                traveled = segEnd;
+                continue;
+            }
             while (lastTie + spacing <= segEnd) {
                 lastTie += spacing;
                 if (lastTie < segStart) continue;
@@ -587,7 +605,7 @@ export function strongPointPaint(): AreaPaint {
         return [
             {geometry: {type: 'MultiLineString', coordinates: opened.outline}, stroke: {color, widthPx: LINE_WIDTH()}},
             ...echelonMarks(opened.midGap, opened.dx, opened.dy, context.resolution, echelon, color, scaleOf(feature, context)),
-            ...crossTies(opened.outline, context.resolution, color),
+            ...crossTies(opened.outline, context.resolution, color, context.decorationBounds),
         ];
     };
 }
@@ -678,5 +696,21 @@ export function unexplodedOrdnanceAreaPaint(): AreaPaint {
         const outline = runs.flatMap(run => splitAtCorners(run)).filter(run => run.length > 1);
         paints.push({geometry: {type: 'MultiLineString', coordinates: outline}, stroke: {color, widthPx: LINE_WIDTH()}});
         return paints;
+    };
+}
+
+/**
+ * Base camp and guerrilla base outline: closed, or broken at the bottom for field B when the
+ * resolved standard boxes it (MIL-STD-2525E pp468-469) and an echelon is set. APP-6(E) and
+ * FM 1-02.2 box no B, so their version is always the closed outline.
+ */
+export function baseOutlinePaint(name: TacticalGraphicName): AreaPaint {
+    const closed = areaOutlinePaint(name);
+    const broken = battlePositionPaint();
+    return (feature, context) => {
+        if (omittedFields(name).includes('echelon')) return closed(feature, context);
+        const echelon = feature.echelon ?? feature.properties.echelon;
+        const glyph = echelon ? echelonMarks([0, 0], 1, 0, 1, echelon, '#000') : [];
+        return glyph.length ? broken({...feature, echelon}, context) : closed(feature, context);
     };
 }

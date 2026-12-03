@@ -896,9 +896,6 @@ const lineFeature = (coords: Coordinate[], id: string, name: TacticalGraphicName
 const polygonFeature = (ring: Coordinate[], id: string, name: TacticalGraphicName) =>
     stamp(new Feature(new Polygon([ring])), id, name);
 
-const pointFeature = (coord: Coordinate, id: string, name: TacticalGraphicName) =>
-    stamp(new Feature(new Point(coord)), id, name);
-
 /**
  * Word-wraps a caption onto short lines so it stays within its cell instead of
  * bleeding into neighbors. Truncates to `maxLines` with an ellipsis.
@@ -938,7 +935,7 @@ function titleFeature(coord: Coordinate, text: string): Feature {
 }
 
 /** The banner that opens each category block, left-aligned above its first row. */
-function headingFeature(coord: Coordinate, category: TacticalGraphicCategory): Feature {
+function _headingFeature(coord: Coordinate, category: TacticalGraphicCategory): Feature {
     const f = new Feature(new Point(coord));
     f.set('sampleTitle', true);
     f.setStyle(new Style({

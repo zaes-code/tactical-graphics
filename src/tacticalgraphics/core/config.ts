@@ -27,6 +27,23 @@
  */
 import type {TacticalGraphicHostility} from './type';
 
+/** A standard the library can draw a graphic's version from. @see TacticalGraphicsConfigOptions.standards */
+export type SymbologyStandard = 'MIL-STD-2525E' | 'FM 1-02.2' | 'APP-6(E)';
+
+/** Every standard, in the default order of preference. */
+export const DEFAULT_STANDARDS: readonly SymbologyStandard[] = Object.freeze(['MIL-STD-2525E', 'FM 1-02.2', 'APP-6(E)'] as const);
+
+/**
+ * The listed standards first, then any left out in the default order, each once. An unknown name
+ * throws: a misspelled standard would otherwise be ignored and draw the default without a word.
+ */
+export function completeStandards(listed: readonly string[]): SymbologyStandard[] {
+    if (!Array.isArray(listed)) throw new TypeError(`standards must be an array of standards, such as ['MIL-STD-2525E']`);
+    const unknown = listed.filter(s => !DEFAULT_STANDARDS.includes(s as SymbologyStandard));
+    if (unknown.length) throw new RangeError(`Unknown symbology standard ${unknown.map(s => `"${s}"`).join(', ')}; expected one of ${DEFAULT_STANDARDS.join(', ')}`);
+    return [...new Set([...(listed as SymbologyStandard[]), ...DEFAULT_STANDARDS])];
+}
+
 /** Base label font size in px. The label-scale formulas all normalize to this. */
 export const BASE_FONT_SIZE_PX = 16;
 
@@ -227,6 +244,31 @@ export interface TacticalGraphicsConfigOptions {
     enemyLabels?: boolean;
 
     /**
+     * Draw the air corridors' control point circles and their `ACP n` labels. Default `true`.
+     *
+     * The standards gray these circles as explanation of how the corridor is built rather than
+     * as part of the symbol, so a host that wants the plate's look turns them off; the rails
+     * then meet at each bend. Paint only, so `refreshStyles()` is enough to apply a change.
+     */
+    corridorControlPoints?: boolean;
+
+    /**
+     * Which standard's version of a graphic to draw, in order of preference. Default
+     * `['MIL-STD-2525E', 'FM 1-02.2', 'APP-6(E)']`.
+     *
+     * Each graphic is drawn as the first standard in this list that defines it, and as that
+     * standard's whole version: its amplifier fields and their text. A graphic only one
+     * standard defines is drawn from that one whatever the order. A standard left out of the
+     * list is tried after the listed ones, in the default order, so every graphic resolves.
+     *
+     * A NATO host typically sets `['APP-6(E)', 'MIL-STD-2525E', 'FM 1-02.2']`. Values a
+     * standard does not box stay in the saved graphic and are simply not drawn, so changing
+     * the order loses nothing. Paint only, so `refreshStyles()` is enough to apply a change.
+     * @see resolveStandard
+     */
+    standards?: readonly SymbologyStandard[];
+
+    /**
      * Move labels to stay on screen and clear of each other. Default `false`.
      *
      * Turned on, a label whose usual place is off the map slides into the visible part of its
@@ -298,6 +340,8 @@ export class TacticalGraphicsConfig implements TacticalGraphicsConfigOptions {
     readonly altitudeUnit?: AltitudeUnit;
     readonly smoothLines?: boolean;
     readonly enemyLabels?: boolean;
+    readonly corridorControlPoints?: boolean;
+    readonly standards?: readonly SymbologyStandard[];
     readonly autoPlaceLabels?: boolean;
     readonly fullSizeDecorations?: boolean;
     readonly minLabelSize?: number;
@@ -321,6 +365,8 @@ export class TacticalGraphicsConfig implements TacticalGraphicsConfigOptions {
         if (options.altitudeUnit !== undefined) this.altitudeUnit = options.altitudeUnit;
         if (options.smoothLines !== undefined) this.smoothLines = options.smoothLines;
         if (options.enemyLabels !== undefined) this.enemyLabels = options.enemyLabels;
+        if (options.corridorControlPoints !== undefined) this.corridorControlPoints = options.corridorControlPoints;
+        if (options.standards !== undefined) this.standards = Object.freeze(completeStandards(options.standards));
         if (options.autoPlaceLabels !== undefined) this.autoPlaceLabels = options.autoPlaceLabels;
         if (options.fullSizeDecorations !== undefined) this.fullSizeDecorations = options.fullSizeDecorations;
         if (options.minLabelSize !== undefined) this.minLabelSize = Math.min(MAX_LABEL_SIZE, Math.max(MIN_LEGIBLE_TEXT_PX, options.minLabelSize));
@@ -356,6 +402,8 @@ export class TacticalGraphicsConfig implements TacticalGraphicsConfigOptions {
             altitudeUnit: overrides.altitudeUnit ?? this.altitudeUnit,
             smoothLines: overrides.smoothLines ?? this.smoothLines,
             enemyLabels: overrides.enemyLabels ?? this.enemyLabels,
+            corridorControlPoints: overrides.corridorControlPoints ?? this.corridorControlPoints,
+            standards: overrides.standards ?? this.standards,
             autoPlaceLabels: overrides.autoPlaceLabels ?? this.autoPlaceLabels,
             fullSizeDecorations: overrides.fullSizeDecorations ?? this.fullSizeDecorations,
             minLabelSize: overrides.minLabelSize ?? this.minLabelSize,
@@ -449,6 +497,16 @@ export function getSmoothLines(): boolean {
 /** Whether hostile graphics write `ENY` as well as drawing in the hostile color. @see TacticalGraphicsConfigOptions.enemyLabels */
 export function getEnemyLabels(): boolean {
     return _config.enemyLabels ?? true;
+}
+
+/** Whether air corridors draw their control point circles. @see TacticalGraphicsConfigOptions.corridorControlPoints */
+export function getCorridorControlPoints(): boolean {
+    return _config.corridorControlPoints ?? true;
+}
+
+/** The standards in order of preference, complete: every standard appears once. @see TacticalGraphicsConfigOptions.standards */
+export function getStandards(): readonly SymbologyStandard[] {
+    return _config.standards ?? DEFAULT_STANDARDS;
 }
 
 /** Whether labels move to stay on screen and clear of each other. @see TacticalGraphicsConfigOptions.autoPlaceLabels */

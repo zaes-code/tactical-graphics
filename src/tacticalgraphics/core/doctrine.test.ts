@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The doctrinal constraints APP-06 states in prose.
  *

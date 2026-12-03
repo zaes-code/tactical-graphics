@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # APP-06 152000's three anchor points, from the two clicks that determine them
  *

@@ -25,9 +25,11 @@ import {BASE_FONT_SIZE_PX, MIN_LEGIBLE_TEXT_PX} from '../core/config';
 import {maxGraphicLabelScale} from '../core/symbology';
 import {HALO_WIDTH, LINE_WIDTH, configuredLabelScale, fontStyle, getLabelHaloColor} from '../core/symbology';
 import { TacticalGraphicName} from '../core/type';
+import {resolveStandard} from '../core/standards';
 import {alignAlong, offsetAbove, textWidth, uprightRotation} from './decorations';
 import {labelGapPx, letterGapClearance, letterInGapScale, withLabelFloor} from './labelFit';
 import {areaDateLabel} from './areaLabelPaints';
+import {oneLineDateRange} from './dateRange';
 import { lineColorOf, scaleOf, labelColorOf, showsEny} from './paintFunctions';
 import {strokeParts} from './dashFit';
 import {distanceAlongPath, offsetPath, readsAlongPath, textAlongPath, type PathTextAlign} from './curvedText';
@@ -131,7 +133,7 @@ function text(
 function nameAndDate(feature: PaintFeature): string {
     const parts: string[] = [];
     if (feature.properties.designation) parts.push(feature.properties.designation);
-    const date = areaDateLabel(feature);
+    const date = oneLineDateRange(areaDateLabel(feature));
     if (date) parts.push(date);
     return parts.join('     ');
 }
@@ -410,7 +412,7 @@ function axisAmplifiers(
     };
 
     // Rear to head: the name, then the date.
-    const date = areaDateLabel(feature);
+    const date = oneLineDateRange(areaDateLabel(feature));
     const dateEnd = total - labelGapPx(ARROWHEAD_LABEL_CLEARANCE_PX, scale) * res - behindHead;
     const nameRoom = date ? dateEnd - textWidth(context, date, fontStyle, scale) * res - labelGapPx(AXIS_NAME_DATE_GAP_PX, scale) * res : dateEnd;
     const name = feature.properties.designation?.trim();
@@ -839,7 +841,7 @@ export function movementLabelPaint(): MovementPaint {
 
         paints.push(text(feature, midpoint, feature.properties.designation ?? '', scale, {rotation, halo: false}));
 
-        const date = areaDateLabel(feature);
+        const date = oneLineDateRange(areaDateLabel(feature));
         if (date) {
             const dx = c1[0] - c0[0];
             const dy = c1[1] - c0[1];
@@ -958,9 +960,23 @@ export function infiltrationGraphicPaint(): (f: PaintFeature, c: PaintContext) =
     return approachPaint('IN');
 }
 
-/** Envelopment: straight run with a gap for "E", then the arc and the arrowhead. */
+/**
+ * Envelopment: straight run with a gap for "E", then the arc and the arrowhead.
+ *
+ * The head is an open V under MIL-STD-2525E (p626) and FM 1-02.2 (p203), and a small filled
+ * triangle under APP-6(E) (p699). The generator hands over the V as its last part; drawn as
+ * APP-6's version, it is closed and filled.
+ */
 export function envelopmentGraphicPaint(): (f: PaintFeature, c: PaintContext) => Paint[] {
-    return approachPaint('E');
+    const open = approachPaint('E');
+    return (feature, context) => {
+        const paints = open(feature, context);
+        if (resolveStandard(TacticalGraphicName.Envelopment) !== 'APP-6(E)') return paints;
+        const head = paints[paints.length - 1];
+        if (head?.geometry.type !== 'LineString' || head.geometry.coordinates.length !== 3 || !head.stroke) return paints;
+        const ring = [...head.geometry.coordinates, head.geometry.coordinates[0]];
+        return [...paints.slice(0, -1), {geometry: {type: 'Polygon', coordinates: [ring]}, fill: {color: head.stroke.color}, stroke: head.stroke}];
+    };
 }
 
 /** Points in a closed triangle ring: three corners plus the repeated first. */
@@ -1032,7 +1048,7 @@ export function bridgeLabelPaint(): MovementPaint {
             text(feature, c0, feature.properties.designation ?? '', scale, {rotation: uprightRotation(c0, c1)}),
         ];
 
-        const date = areaDateLabel(feature);
+        const date = oneLineDateRange(areaDateLabel(feature));
         if (date) {
             const length = Math.hypot(dx, dy) || 1;
             const gap = labelGapPx(BRIDGE_DATE_GAP_PX, scale) * context.resolution;

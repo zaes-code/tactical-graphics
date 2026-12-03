@@ -314,7 +314,6 @@ function withRectangleAxis(
     let next = held === axis ? description : {...description, geometry: {type: 'LineString' as const, coordinates: held}};
     axis = held;
     if (carriesRectangleLength(name)) {
-        const geometry = description.geometry as {type: string; coordinates?: Position[]};
         const length = Math.round(groundMeters(axis[0] as [number, number], axis[axis.length - 1] as [number, number]));
         if (description.properties.length !== length) {
             next = {...next, properties: {...next.properties, length}};
@@ -1306,10 +1305,9 @@ export class MapLibreInteractions {
 
         const rotationDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
         /*
-         * **Not every one of the six is drawn centre-to-edge**, and which are is the
-         * library's answer rather than this file's. Contain's plate marks its two clicks as
-         * the ends of the semicircle's opening, so its frame sits half way along the drag at
-         * half the reach, a quarter turn round. @see frameFromDrag
+         * How a drag reads is the library's answer rather than this file's: an end-to-end
+         * graphic's frame sits half way along the drag at half the reach, a quarter turn
+         * round. None is drawn that way today. @see frameFromDrag
          */
         const drag = frameFromDrag(name, radius, rotationDeg);
         const size = drag.size;

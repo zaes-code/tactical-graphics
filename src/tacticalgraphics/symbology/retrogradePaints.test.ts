@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A retrograde task's letter, zoomed out
  *

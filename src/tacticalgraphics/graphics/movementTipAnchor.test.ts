@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Point 1 is the end of the symbol, and 340700 says which end
  *

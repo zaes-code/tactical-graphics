@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The artillery areas that break their own boundary
  *
@@ -117,9 +118,20 @@ describe('the cardinal-label boundary', () => {
     });
 });
 
-describe('APP-06 272200 — the radiation dose rate contour line', () => {
-    // Field **H**, not a designation: 272200's only lettered box is H, and its Example
-    // fills it with `30 CGH` -- a dose rate, which is exactly what a name is not.
+describe('272200, the radiation dose rate contour line', () => {
+    // MIL-STD-2525E Change 1 Table L-XVIII boxes **T** and its example prints the dose there
+    // (`30cGy`). APP-06 boxes H; a file saved when the dialog offered H still draws.
+    it('prints the dose from T, and from H when T is empty', () => {
+        const fromT = contourLineLabelPaint(() => [])(
+            {geometry: {type: 'Polygon', coordinates: [RING]}, properties: {name: TacticalGraphicName.RadiationDoseRateContourLine, designation: '100cGy', additionalInfo: 'OLD'}, ring: RING},
+            context(400),
+        );
+        expect(fromT.map(p => p.text?.text)).toContain('100cGy');
+        expect(fromT.map(p => p.text?.text)).not.toContain('OLD');
+        const fromH = contourLineLabelPaint(() => [])(doseFeature('30 CGH'), context(400));
+        expect(fromH.map(p => p.text?.text)).toContain('30 CGH');
+    });
+
     const doseFeature = (additionalInfo?: string): PaintFeature => ({
         geometry: {type: 'Polygon', coordinates: [RING]},
         properties: {name: TacticalGraphicName.RadiationDoseRateContourLine, additionalInfo},

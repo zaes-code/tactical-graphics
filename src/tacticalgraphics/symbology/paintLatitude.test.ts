@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A stored metre is a ground metre, and a resolution is not
  *

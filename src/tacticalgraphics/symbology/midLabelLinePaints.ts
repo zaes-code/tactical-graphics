@@ -13,11 +13,13 @@
  * the middle of the symbol.
  */
 
+import {formatDateRange} from './dateRange';
 import type {Paint, PaintContext, PaintFeature, ProjectedPosition, TextKind} from '../core/paint';
 import {BASE_FONT_SIZE_PX, getSmoothLines} from '../core/config';
 import {smoothingKindOf} from '../core/smoothing';
 import {HALO_WIDTH, LINE_WIDTH, configuredLabelScale, fontStyle, getLabelHaloColor} from '../core/symbology';
 import {TacticalGraphicName, TacticalGraphicStatus, getLabel} from '../core/type';
+import {omittedFields} from '../core/standards';
 import {cutGapAlongPath, offsetAbove, offsetBelow, pathLength, projectedMidSegment, textWidth, uprightFlipped, uprightRotation} from './decorations';
 import {labelGapPx, letterGapClearance, letterInGapScale} from './labelFit';
 import {distanceAlongPath, offsetPath, textOnPath} from './curvedText';
@@ -38,10 +40,7 @@ const LABEL_OFFSET_PX = 8;
  * to be effective *from* a time is a real thing an operator enters.
  */
 export function dateRangeLabel(properties: PaintFeature['properties']): string {
-    const start = (properties.startDate ?? '').trim();
-    const end = (properties.endDate ?? '').trim();
-    if (start && end) return `${start} - ${end}`;
-    return start || end;
+    return formatDateRange(properties.startDate ?? '', properties.endDate ?? '');
 }
 
 /** True when a graphic's status makes its line work dashed. */
@@ -191,7 +190,12 @@ export function engineerWorkLinePaint(name: TacticalGraphicName): LinePaint {
 
         const props = feature.properties;
         const midTop = formatDesignationWithCountry(props.designation, props.countryCode);
-        const midBottom = formatDesignationWithCountry(props.secondDesignation, props.secondCountryCode);
+        // MIL-STD-2525E letters the lower box T1/AS: both units share the one country code (p464).
+        // APP-6(E) letters it T1/AS1, a code of its own (p438).
+        // The shared code goes with a lower unit only: a work line with one unit prints none below.
+        const shared = omittedFields(name).includes('secondCountryCode');
+        const lowerCode = shared ? (props.secondDesignation?.trim() ? props.countryCode : undefined) : props.secondCountryCode;
+        const midBottom = formatDesignationWithCountry(props.secondDesignation, lowerCode);
 
         const scale = scaleOf(feature, context);
         // The end label is the prefix alone, so it is held at a legible size rather than

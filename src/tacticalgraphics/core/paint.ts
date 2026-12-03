@@ -335,6 +335,13 @@ export interface PaintContext {
     view?: ProjectedBounds;
 
     /**
+     * Where repeated decorations (obstacle teeth, merlons, scallops) are worth drawing, in
+     * projected meters, already padded past the view. Off it a decorator draws the plain line,
+     * so a long obstacle seen close up costs what is on screen. Without it, everything is drawn.
+     */
+    decorationBounds?: ProjectedBounds;
+
+    /**
      * Screen areas other labels already hold, in projected meters.
      *
      * With it, a label that would land on one of them slides along the visible part of its line,
@@ -349,6 +356,34 @@ export interface PaintContext {
      * keep off `avoid`. A graphic's own lines are not in it: its labels sit on those by design.
      */
     avoidLines?: ProjectedPosition[][];
+
+    /**
+     * What `avoid` and `avoidLines` hold, behind a spatial index, so a label asks only about
+     * what is near it. `withClearance` sets it; when it is present it is read in place of the two
+     * arrays. @see withClearance
+     * @internal
+     */
+    clearance?: ClearanceLookup;
+}
+
+/**
+ * The boxes and lines a graphic's labels keep clear of, searched by place. Each `some*` call
+ * hands `test` only the entries that could meet the box or point asked about, and returns
+ * whether `test` held for any of them.
+ * @internal
+ */
+export interface ClearanceLookup {
+    /** True when there is nothing to keep clear of. */
+    readonly isEmpty: boolean;
+    someBox(box: ProjectedBounds, test: (taken: ProjectedBounds) => boolean): boolean;
+    someSegment(box: ProjectedBounds, test: (a: ProjectedPosition, b: ProjectedPosition) => boolean): boolean;
+    someLine(at: ProjectedPosition, test: (line: ProjectedPosition[]) => boolean): boolean;
+}
+
+/** Whether `context` names anything for labels to keep clear of. @see PaintContext.avoid */
+export function hasLabelClearance(context: PaintContext): boolean {
+    if (context.clearance) return !context.clearance.isEmpty;
+    return !!(context.avoid?.length || context.avoidLines?.length);
 }
 
 /** An axis-aligned box in projected meters. */

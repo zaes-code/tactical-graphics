@@ -11,10 +11,14 @@
  * Measured on the handle sweep at 40 north: the same drag on the apex left the two engines'
  * bend point **2.12 km** apart, the clamp having absorbed most of the rest.
  *
- * @see turnBendFromOffset, editGeometry.setBend, mercator.ts
+ * The turns' arc is now locked to 90 degrees, so a drag can no longer change how deep it is:
+ * it only picks the side. What is left to pin is that a drag on either side lands on the
+ * locked arc, whichever frame the offset is read in.
+ *
+ * @see turnBendFromOffset, TURN_ARC_BEND, editGeometry.setBend, mercator.ts
  */
 import {fromLonLat} from 'ol/proj';
-import {TacticalGraphicName, turnBendFromOffset} from '@zaes/tactical-graphics';
+import {TacticalGraphicName, TURN_ARC_BEND} from '@zaes/tactical-graphics';
 import {getController} from './controllerRegistry';
 
 const RES = 1200;
@@ -30,7 +34,7 @@ type Holder = {
     centerCoordinate(): number[];
 };
 
-function bendAfterDrag(name: TacticalGraphicName): {got: number; onTheGround: number; onTheScreen: number} {
+function bendAfterDrag(name: TacticalGraphicName, offset: number): number {
     const controller = getController(name, RES) as unknown as {
         graphic: Holder;
         handleBandResize?: (index: number, coordinate: number[]) => void;
@@ -40,21 +44,14 @@ function bendAfterDrag(name: TacticalGraphicName): {got: number; onTheGround: nu
     controller.graphic.updateGeom({size: SIZE_M, center: centre, rotation: 0});
 
     // The apex handle is index 2 — `[tip, rear, bend]`, which is the plate's order.
-    controller.handleBandResize!(2, [centre[0], centre[1] - OFFSET_M]);
-
-    const scale = 1 / Math.cos((LAT * Math.PI) / 180);
-    return {
-        got: controller.graphic.bend!,
-        onTheGround: turnBendFromOffset(OFFSET_M / scale, SIZE_M),
-        onTheScreen: turnBendFromOffset(OFFSET_M, SIZE_M),
-    };
+    controller.handleBandResize!(2, [centre[0], centre[1] - offset]);
+    return controller.graphic.bend!;
 }
 
-describe('the bend a drag produces is read on the ground', () => {
+describe('a bend drag picks the side of the 90 degree arc', () => {
     it.each([TacticalGraphicName.Turn, TacticalGraphicName.TacticalTurn])('%s', name => {
-        const {got, onTheGround, onTheScreen} = bendAfterDrag(name);
-        expect(got).toBeCloseTo(onTheGround, 4);
-        // And the two answers really are different here, or the assertion above proves nothing.
-        expect(Math.abs(onTheGround - onTheScreen)).toBeGreaterThan(0.05);
+        expect(bendAfterDrag(name, OFFSET_M)).toBeCloseTo(TURN_ARC_BEND, 9);
+        expect(bendAfterDrag(name, OFFSET_M / 4)).toBeCloseTo(TURN_ARC_BEND, 9);
+        expect(bendAfterDrag(name, -OFFSET_M)).toBeCloseTo(-TURN_ARC_BEND, 9);
     });
 });

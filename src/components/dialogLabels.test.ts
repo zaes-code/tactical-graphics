@@ -14,7 +14,14 @@
  */
 
 import {shownLabels} from './tactical-graphics-dialog';
-import {TacticalGraphicName, TacticalGraphicHostility, TacticalGraphicMineType} from '@zaes/tactical-graphics';
+import {
+    TacticalGraphicName,
+    TacticalGraphicHostility,
+    TacticalGraphicMineType,
+    configureTacticalGraphics,
+    listFieldRules,
+    resetTacticalGraphicsConfig,
+} from '@zaes/tactical-graphics';
 import type {SelectedGraphic} from './featurePropertiesSource';
 
 const selectionOf = (graphicName: TacticalGraphicName, labels: Record<string, unknown>) =>
@@ -39,5 +46,30 @@ describe('shownLabels', () => {
     it('carries the affiliation, which every graphic has', () => {
         const shown = shownLabels(selectionOf(TacticalGraphicName.PhaseLine, {designation: 'BLUE', hostility: TacticalGraphicHostility.hostileFaker}));
         expect(shown.hostility).toBe(TacticalGraphicHostility.hostileFaker);
+    });
+});
+
+describe('shownLabels under a standards order', () => {
+    afterEach(() => resetTacticalGraphicsConfig());
+
+    it('keeps every value the configured standard does not box, for every field rule', () => {
+        // An edit replaces the stored bag, so a value left out of the dialog's view is deleted.
+        // A value another standard boxes must survive an edit made under this one.
+        const stored = {designation: 'ALPHA', countryCode: 'USA', additionalInfo: 'NOTE', startDate: '021200ZJUN26', endDate: '021800ZJUN26'};
+        for (const rule of listFieldRules()) {
+            configureTacticalGraphics({standards: [rule.standard]});
+            const shown = shownLabels(selectionOf(rule.name, stored)) as unknown as Record<string, unknown>;
+            for (const field of rule.omit) expect(shown[field], `${rule.name} ${field}`).toBe(stored[field as keyof typeof stored]);
+        }
+    });
+
+    it('keeps the name of a counterattack by fire, which MIL-STD-2525E prints bare', () => {
+        // The dialog does not offer T under MIL-STD-2525E; it must not write an empty one either.
+        expect(shownLabels(selectionOf(TacticalGraphicName.CounterattackByFire, {designation: 'BRAVO'})).designation).toBe('BRAVO');
+    });
+
+    it('still drops a value no standard boxes', () => {
+        // The phase line takes no country code under any standard; that stays out-of-spec data.
+        expect((shownLabels(selectionOf(TacticalGraphicName.PhaseLine, {designation: 'BLUE', countryCode: 'USA'})) as {countryCode?: string}).countryCode).toBeUndefined();
     });
 });

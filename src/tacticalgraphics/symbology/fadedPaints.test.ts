@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Fading a paint list for a host that dims one graphic. @see withFadedPaints
  */

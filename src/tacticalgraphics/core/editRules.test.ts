@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The shared rules both engines edit by, for the multiple-strike zone's closing edge and its older
  * record, and the label rules both engines place area labels by.

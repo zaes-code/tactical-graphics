@@ -88,6 +88,7 @@ import {
     toSnapshot,
     SNAPSHOT_VERSION,
     snapshotVersionOf,
+    UnsupportedSnapshotVersionError,
     editableBaseGeometry,
     smoothingKindOf,
     type TacticalGraphicsSnapshot,
@@ -774,9 +775,23 @@ export function restoreTacticalGraphics(
         report.failed.push({error: 'not a GeoJSON FeatureCollection'});
         return report;
     }
+    // A file newer than this library holds a shape it has no rule for; reading it as the
+    // current one would draw it wrong without saying so. Refused whole, and reported.
+    // @see assertReadableSnapshotVersion
+    if (report.version > SNAPSHOT_VERSION) {
+        report.failed.push({error: new UnsupportedSnapshotVersionError(report.version).message});
+        return report;
+    }
 
-    for (const raw of snapshot.features) {
-        const props = (raw.properties ?? {}) as Record<string, unknown>;
+    for (const entry of snapshot.features as unknown[]) {
+        // One bad entry is one failure, not the file. @see restoreSnapshotGraphics
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+            report.failed.push({error: 'not a GeoJSON feature'});
+            continue;
+        }
+        const raw = entry as GeoJSONFeature;
+        const rawProps = raw.properties;
+        const props = (rawProps && typeof rawProps === 'object' ? rawProps : {}) as Record<string, unknown>;
         // Derived features carry the same properties as their base; only bases rebuild.
         if (props.role !== undefined && props.role !== 'base') continue;
 

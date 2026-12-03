@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # An axis of advance's T, W - W1 and ENY, each where its plate boxes it
  *

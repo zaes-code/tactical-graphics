@@ -185,7 +185,9 @@ const DRAWN_ANCHOR_GRAPHICS: readonly TacticalGraphicName[] = [
      * lengthened without resizing the arc with it. Its three points are its shape now.
      * @see squareOntoBisector
      */
-    TacticalGraphicName.Contain,
+    // **151204 left too.** Its optional third point is the tail of an arrow into the
+    // semicircle's centre, and a frame read back as centre, size and rotation has nowhere to
+    // keep it. Its two or three points are its shape now, each a grip. @see Contain
     // **The four points are the base; they are just not the operator's to place.** The
     // demonstration is dropped on one click and points 2, 3 and 4 are derived from point
     // 1 — but the standard describes the symbol by four anchor points, and that is what
@@ -241,10 +243,6 @@ export function usesDrawnAnchors(name: TacticalGraphicName): boolean {
  * nineteen rectangular zones say points 1 and 2 *"will be located in the centre"* of their
  * two ends and are already out of the stretch path entirely, having two gestures of their
  * own. @see NO_EDIT_STRETCH
- *
- * `Contain` reaches the same midpoint by the other door, {@link DRAWN_ANCHOR_GRAPHICS},
- * which carries per-name frames this list deliberately does not need: two corners have a
- * midpoint and nothing else to work out.
  */
 const CORNER_ANCHOR_GRAPHICS: readonly TacticalGraphicName[] = [
     TacticalGraphicName.NavigationalLine,
@@ -1170,9 +1168,8 @@ const BASE_VERTEX_COUNT: Partial<Record<TacticalGraphicName, number>> = {
     [TacticalGraphicName.SafeLaneOrGap]: 2,
     [TacticalGraphicName.TacticalFix]: 2,
     [TacticalGraphicName.Fix]: 2,
-    [TacticalGraphicName.LinearTarget]: 2,
-    [TacticalGraphicName.FinalProtectiveFire]: 2,
-    [TacticalGraphicName.LinearSmokeTarget]: 2,
+    // 240701-240703 are not here: MIL-STD-2525E draws them by Line1, "at least two anchor
+    // points ... Additional points can be defined to extend the line".
 
     // The block family: the bar is drawn across the line the operator gives it.
     /*
@@ -1609,7 +1606,6 @@ const EDIT_STRETCHES: readonly TacticalGraphicName[] = [
     TacticalGraphicName.TargetValueAreaCircular,
     TacticalGraphicName.ZoneOfResponsibilityCircular,
     TacticalGraphicName.CensorZoneCircular,
-    TacticalGraphicName.Contain,
     TacticalGraphicName.Control,
     TacticalGraphicName.CordonAndKnock,
     TacticalGraphicName.CordonAndSearch,
@@ -1847,6 +1843,7 @@ const RESHAPES_BY_VERTEX: readonly TacticalGraphicName[] = [
     TacticalGraphicName.Infiltration,
     TacticalGraphicName.InfiltrationLane,
     TacticalGraphicName.Ambush,
+    TacticalGraphicName.Contain,
     TacticalGraphicName.ReliefInPlace,
     TacticalGraphicName.AttackByFire,
     TacticalGraphicName.SupportByFire,

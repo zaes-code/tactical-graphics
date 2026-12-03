@@ -4,8 +4,10 @@
  * Air corridor, low-level transit route, minimum-risk route, safe lane, special
  * corridor, standard-use Army aircraft flight route, transit corridor and
  * unmanned-aircraft corridor. Eight names, one shape: a pair of rails with a
- * circle at each turning point, an "ACP n" in every circle, the designation along
- * each leg, and a block of properties hanging off the top-left.
+ * circle at each turning point, `ACP` over `n` in every circle, the designation along
+ * each leg, and a block of properties above the first leg, between PT 1 and PT 2.
+ * The circles are optional (`corridorControlPoints`); without them the rails meet at
+ * each bend.
  *
  * **Every piece of text here stays in the label color, including on a hostile
  * corridor.** FM 1-02.2 colors the *lines* of a control measure by standard
@@ -24,7 +26,7 @@ import {
     getLabelHaloColor,
     graphicLabelScale,
 } from '../core/symbology';
-import {BASE_FONT_SIZE_PX} from '../core/config';
+import {BASE_FONT_SIZE_PX, getCorridorControlPoints} from '../core/config';
 import {TacticalGraphicName, getLabel} from '../core/type';
 import {pathLength, textWidth} from './decorations';
 import {getFullLabel, groundPixels, legibleDesignation, lineColorOf, scaleOf, labelColorOf} from './paintFunctions';
@@ -36,13 +38,9 @@ const ACP_FALLBACK_RADIUS_PX = 12 * 0.95;
 /** Share of the circle's diameter the "ACP n" label may span. */
 const ACP_TEXT_FRACTION = 0.8;
 const ACP_PADDING_PX = 4;
-/** How far above the corridor's bounding box the properties block sits. */
 /**
- * Clear space between the corridor's westmost rail and its amplifier block, in screen
- * pixels at the label's own scale — so the gap looks the same however large the text is.
- *
- * Replaces the old vertical `INFO_BLOCK_OFFSET_PX`, which lifted the block above the
- * turning points and could not survive a corridor that bent north past it.
+ * Clear space between the first leg's rail and the amplifier block, in screen pixels at the
+ * label's own scale, so the gap looks the same however large the text is.
  */
 const INFO_BLOCK_GAP_PX = 14;
 
@@ -206,6 +204,7 @@ export function airCorridorLabelPaint(name: TacticalGraphicName): (f: PaintFeatu
          * allowance, so that leg passes the test by construction.
          */
         const radiusPx = circleRadiusPx ?? ACP_FALLBACK_RADIUS_PX;
+        const circles = getCorridorControlPoints();
         const legWidthPx = radiusPx * 2;
         // Two dimensions, two caps: the label's length against the leg it runs along --
         // per leg, since legs differ -- and its height against the gap between the rails,
@@ -229,7 +228,7 @@ export function airCorridorLabelPaint(name: TacticalGraphicName): (f: PaintFeatu
         const legClearPx: number[] = [];
         for (let i = 0; i < coords.length - 1; i++) {
             const legPx = Math.hypot(coords[i + 1][0] - coords[i][0], coords[i + 1][1] - coords[i][1]) / context.resolution;
-            const clearPx = legPx - legWidthPx;
+            const clearPx = circles ? legPx - legWidthPx : legPx;
             legClearPx.push(clearPx);
             legClearCaps.push(clearPx > 0 ? capLabelToSpan(context, text, fontStyle, baseScale, clearPx) : 0);
         }
@@ -266,44 +265,7 @@ export function airCorridorLabelPaint(name: TacticalGraphicName): (f: PaintFeatu
         }
 
         if (infoLines.length) {
-            /*
-             * **Beside the north-west-most turning point, and west of the whole corridor.**
-             *
-             * Two failed placements are worth recording, because each looked right until
-             * the shape moved. It first anchored on the bounding box of the *turning
-             * points* with a fixed pixel gap — but the points are the centre line and the
-             * rails run half a width either side of them, so zooming in grew that half
-             * width until it swallowed the block. Lifting it by the corridor's own radius
-             * fixed a *straight* corridor and not a bent one: a corridor that turns north
-             * climbs past whatever a local lift can clear. Measured at six zoom levels in,
-             * the graphic reached fifteen thousand pixels above the vertex the block hangs
-             * from.
-             *
-             * There is no local answer, so the block goes **west of every rail** —
-             * `minX - radius`, which is the westmost the corridor can reach — and stays
-             * level with the north-west-most turning point. Outside for any shape at any
-             * zoom, and still beside the vertex it belongs to, which is what was asked for.
-             * `align: 'right'` because the text then has to grow away from the corridor
-             * rather than back into it.
-             */
-            let minX = Infinity;
-            let maxY = -Infinity;
-            for (const [x, y] of coords) {
-                if (x < minX) minX = x;
-                if (y > maxY) maxY = y;
-            }
-            const anchorY = coords.reduce((best, point) =>
-                Math.hypot(point[0] - minX, point[1] - maxY) < Math.hypot(best[0] - minX, best[1] - maxY) ? point : best,
-            )[1];
             const infoText = infoLines.join('\n');
-            /*
-             * Measured from the graphic's own extent when the holder publishes one, which
-             * both engines now do — the turning points are the centre line, and deriving
-             * the rails' reach from them means guessing. Falls back to the vertices minus
-             * the radius, which is where the rails are, for anything that stamps no extent.
-             */
-            const westEdge = feature.bounds ? feature.bounds.minX : minX - radiusPx * context.resolution;
-            const anchorX = westEdge - INFO_BLOCK_GAP_PX * baseScale * context.resolution;
             /*
              * Held to the designation so the block never reads as the more important of
              * the two -- but not to a *zero* designation. When the circles leave no leg
@@ -317,19 +279,50 @@ export function airCorridorLabelPaint(name: TacticalGraphicName): (f: PaintFeatu
                 capLabelToSpan(context, infoText, fontStyle, baseScale, pathLength(coords) / context.resolution),
             );
             /*
+             * **Above the first leg, between PT 1 and PT 2**, as 2525E p498 and APP-06 draw it.
+             * A leg running more east-west than north-south has the block over its upper rail,
+             * centred on the leg; a steeper one has it west of the leg, since text over a near
+             * vertical leg would sit across it. The clearance follows the rail's slope so a
+             * corner of the block never reaches it. A later leg that bends back over the block can
+             * still meet it, as it would on the plate.
+             */
+            const res = context.resolution;
+            const [p0, p1] = [coords[0], coords[1] ?? coords[0]];
+            const [dx, dy] = [p1[0] - p0[0], p1[1] - p0[1]];
+            const legLength = Math.hypot(dx, dy);
+            const mid: ProjectedPosition = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+            const r = radiusPx * res;
+            const halfWidth = (Math.max(...infoLines.map(line => textWidth(context, line, fontStyle, blockScale))) / 2) * res;
+            const halfHeight = (infoLines.length * BASE_FONT_SIZE_PX * 1.2 * blockScale * res) / 2;
+            const gap = INFO_BLOCK_GAP_PX * blockScale * res;
+            const steep = Math.abs(dy) > Math.abs(dx);
+            let at: ProjectedPosition;
+            let align: 'center' | 'right' = 'center';
+            let baseline: 'bottom' | 'middle' = 'bottom';
+            if (legLength === 0 || !steep) {
+                const cos = legLength === 0 ? 1 : Math.abs(dx) / legLength;
+                const tan = legLength === 0 ? 0 : Math.abs(dy) / Math.abs(dx);
+                at = [mid[0], mid[1] + r / cos + halfWidth * tan + gap];
+            } else {
+                const sin = Math.abs(dy) / legLength;
+                const cot = Math.abs(dx) / Math.abs(dy);
+                at = [mid[0] - r / sin - halfHeight * cot - gap, mid[1]];
+                align = 'right';
+                baseline = 'middle';
+            }
+            /*
              * **Zoomed in past the block's place, it comes to the view's west edge** and grows
              * east into it, at its own height held inside the view: the corridor is on screen
              * and its reference detail would otherwise be nowhere. @see PaintContext.view
              */
             const view = insetView(context);
-            const halfHeight = (infoLines.length * BASE_FONT_SIZE_PX * blockScale * context.resolution) / 2;
-            const offScreen = view && !(anchorX >= view.minX && anchorX <= view.maxX && anchorY >= view.minY && anchorY <= view.maxY);
+            const offScreen = view && !(at[0] >= view.minX && at[0] <= view.maxX && at[1] >= view.minY && at[1] <= view.maxY);
             const pinned = offScreen && visibleStretch(coords, view)
-                ? ([view.minX, Math.min(view.maxY - halfHeight, Math.max(view.minY + halfHeight, anchorY))] as ProjectedPosition)
+                ? ([view.minX, Math.min(view.maxY - halfHeight, Math.max(view.minY + halfHeight, at[1]))] as ProjectedPosition)
                 : undefined;
-            paints.push(amplifier(feature, pinned ?? [anchorX, anchorY], infoText, blockScale, {
-                align: pinned ? 'left' : 'right',
-                baseline: 'middle',
+            paints.push(amplifier(feature, pinned ?? at, infoText, blockScale, {
+                align: pinned ? 'left' : align,
+                baseline: pinned ? 'middle' : baseline,
                 // The whole block, `NAME:` line included: the corridor already carries its
                 // designation along each leg, so hiding the block loses nothing but the
                 // reference detail.
@@ -337,8 +330,12 @@ export function airCorridorLabelPaint(name: TacticalGraphicName): (f: PaintFeatu
             }));
         }
 
+        // `ACP` over `n`, inside the circle, as the plates stack them. Fitted by `ACP`'s width and by
+        // the two lines' height, whichever is tighter.
+        const acpTwoLineCap = circleRadiusPx === undefined ? Infinity : Math.max(0, (circleRadiusPx * 2 * ACP_TEXT_FRACTION - ACP_PADDING_PX) / (2 * 1.2 * BASE_FONT_SIZE_PX));
+        const acpScaleFor = Math.min(acpLabelScale(context, 'ACP', fontStyle, baseScale, circleRadiusPx, acpScale), acpTwoLineCap);
         const acpAt = (index: number): Paint => {
-            const labelText = `ACP ${index + 1}`;
+            const labelText = `ACP\n${index + 1}`;
             return {
                 geometry: {type: 'Point', coordinates: coords[index]},
                 stroke: {color: lineColorOf(feature), widthPx: LINE_WIDTH()},
@@ -349,7 +346,7 @@ export function airCorridorLabelPaint(name: TacticalGraphicName): (f: PaintFeatu
                     halo: {color: getLabelHaloColor(), widthPx: HALO_WIDTH},
                     align: 'center',
                     baseline: 'middle',
-                    scale: acpLabelScale(context, labelText, fontStyle, baseScale, circleRadiusPx, acpScale),
+                    scale: acpScaleFor,
                 },
             };
         };
@@ -377,11 +374,11 @@ export function airCorridorLabelPaint(name: TacticalGraphicName): (f: PaintFeatu
                     paints.push(amplifier(feature, [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t], shown.text, shown.scale, {rotation}));
                 }
             }
-            paints.push(acpAt(i));
+            if (circles) paints.push(acpAt(i));
         }
 
         // The last turning point has no leg after it, so it is added on its own.
-        paints.push(acpAt(coords.length - 1));
+        if (circles) paints.push(acpAt(coords.length - 1));
         return paints;
     };
 }
@@ -396,8 +393,54 @@ export function airCorridorLabelPaint(name: TacticalGraphicName): (f: PaintFeatu
 export function airCorridorPaint(): (f: PaintFeature, c: PaintContext) => Paint[] {
     return feature => {
         const stroke = {color: lineColorOf(feature), widthPx: LINE_WIDTH()};
+        const circles = getCorridorControlPoints();
         return paintGeometryMembers(feature.geometry)
             .filter(member => member.type !== 'Point' && member.type !== 'MultiPoint')
-            .map(member => ({geometry: member, stroke}));
+            .filter(member => circles || (member.type !== 'Polygon' && member.type !== 'MultiPolygon'))
+            .map(member => ({geometry: circles || member.type !== 'MultiLineString' ? member : {type: 'MultiLineString' as const, coordinates: joinedRails(member.coordinates)}, stroke}));
     };
+}
+
+/**
+ * How far a joined corner may reach from the end of the rail it extends, as a multiple of the gap
+ * it closes. A bend of about 170 degrees reaches 6 times its gap; anything sharper is left open.
+ */
+const RAIL_MITER_LIMIT = 8;
+
+/**
+ * The rails as two continuous lines, for a corridor drawn without its circles.
+ *
+ * The generator emits each leg's two rails as separate segments, top then bottom, tangent to
+ * the circles. Without the circles those segments leave a gap on the outside of every bend and
+ * cross on the inside, so consecutive segments on each side are run to the point where their
+ * lines meet. A bend so sharp that point runs far off is cut at the miter limit instead.
+ */
+export function joinedRails(segments: ProjectedPosition[][]): ProjectedPosition[][] {
+    if (segments.length < 4) return segments;
+    const sides: ProjectedPosition[][] = [[], []];
+    for (let side = 0; side < 2; side++) {
+        const legs = segments.filter((_, i) => i % 2 === side);
+        const line = sides[side];
+        line.push(legs[0][0]);
+        for (let i = 0; i < legs.length - 1; i++) {
+            const [a0, a1] = [legs[i][0], legs[i][legs[i].length - 1]];
+            const [b0, b1] = [legs[i + 1][0], legs[i + 1][legs[i + 1].length - 1]];
+            const meet = lineIntersection(a0, a1, b0, b1);
+            const limit = RAIL_MITER_LIMIT * Math.hypot(b0[0] - a1[0], b0[1] - a1[1]);
+            if (meet && Math.hypot(meet[0] - a1[0], meet[1] - a1[1]) <= limit) line.push(meet);
+            else line.push(a1, b0);
+        }
+        const last = legs[legs.length - 1];
+        line.push(last[last.length - 1]);
+    }
+    return sides;
+}
+
+function lineIntersection(a0: ProjectedPosition, a1: ProjectedPosition, b0: ProjectedPosition, b1: ProjectedPosition): ProjectedPosition | undefined {
+    const [rx, ry] = [a1[0] - a0[0], a1[1] - a0[1]];
+    const [sx, sy] = [b1[0] - b0[0], b1[1] - b0[1]];
+    const den = rx * sy - ry * sx;
+    if (Math.abs(den) < 1e-12 * Math.hypot(rx, ry) * Math.hypot(sx, sy)) return undefined;
+    const t = ((b0[0] - a0[0]) * sy - (b0[1] - a0[1]) * sx) / den;
+    return [a0[0] + rx * t, a0[1] + ry * t];
 }

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Fields of fire and MIL-STD-2525E Change 1's four symbols on the same V
  *

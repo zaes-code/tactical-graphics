@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Every dashed line is sized to its graphic and capped at the planned dash.
  *

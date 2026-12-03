@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A corridor's designation is capped by the corridor, not by its own length
  *

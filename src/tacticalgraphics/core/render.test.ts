@@ -645,7 +645,7 @@ describe('Turn', () => {
         expect(offset).not.toBeCloseTo(2 * deepest, 4);
     });
 
-    it('bends more sharply for a larger bend, and the other way for a negative one', () => {
+    it('keeps the 90 degree arc whatever bend point 3 asks for, and bows the other way for a negative one', () => {
         // The bow is a drawn point now, so it is set by moving anchor point 3 rather
         // than by an amplifier. Same question, stated the way the symbol states it.
         const apexOf = (bend: number) => {
@@ -659,7 +659,8 @@ describe('Turn', () => {
         };
         const shallow = apexOf(0.3);
         const sharp = apexOf(1.2);
-        expect(Math.abs(sharp[1] - 38.9)).toBeGreaterThan(Math.abs(shallow[1] - 38.9));
+        expect(sharp[0]).toBeCloseTo(shallow[0], 9);
+        expect(sharp[1]).toBeCloseTo(shallow[1], 9);
         expect(Math.sign(apexOf(-0.6)[1] - 38.9)).toBe(-Math.sign(apexOf(0.6)[1] - 38.9));
     });
 

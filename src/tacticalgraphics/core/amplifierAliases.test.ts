@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A graphic saved before 3.0.0 still has its designations
  *

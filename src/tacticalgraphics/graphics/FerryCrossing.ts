@@ -22,11 +22,11 @@ export class FerryCrossing extends TacticalGraphicsBase<PointGraphicOptions> {
         ]);
     }
 
-    generateHandles(base: Feature<LineString>, opts: PointGraphicOptions): Feature<MultiPoint> {
+    generateHandles(base: Feature<LineString>, _opts: PointGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature(base.geometry.coordinates);
     }
 
-    generateLabels(base: Feature<LineString>, opts: PointGraphicOptions): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts: PointGraphicOptions): Feature<MultiPoint> {
         return this.asMultiPointFeature([base.geometry.coordinates[0]]);
     }
 

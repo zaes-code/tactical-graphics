@@ -14,7 +14,7 @@ import {IBaseGraphicOptions, TacticalGraphicName} from '../core/type';
 abstract class EndGlyphLineBase extends TacticalGraphicsBase {
     type: string = 'LineString';
 
-    generateGraphics(base: Feature<LineString>, opts?: IBaseGraphicOptions): Feature {
+    generateGraphics(base: Feature<LineString>, _opts?: IBaseGraphicOptions): Feature {
         return this.asLineStringFeature(base.geometry.coordinates);
     }
 

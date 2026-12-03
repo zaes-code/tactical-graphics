@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Name only: hiding a graphic's amplifiers without hiding the graphic
  *
@@ -82,7 +83,7 @@ describe('a corridor showing its name only', () => {
     it('keeps the designation on the legs and the ACP markers', () => {
         const hidden = textsFor(TacticalGraphicName.AirCorridor, {...amplifiers, hideAmplifiers: true});
         expect(hidden.some(text => text.includes('ALPHA'))).toBe(true);
-        expect(hidden.some(text => /^ACP \d+$/.test(text))).toBe(true);
+        expect(hidden.some(text => /^ACP\n\d+$/.test(text))).toBe(true);
     });
 });
 

@@ -105,7 +105,7 @@ export class SweptArcTask extends TacticalGraphicsBase {
      * curve through it needs point 4 to exist; drawing a guessed curve would swing when the
      * last click lands, where a straight run simply bends.
      */
-    generateGraphics(base: Feature<LineString>, opts?: IBaseGraphicOptions): Feature<MultiLineString> {
+    generateGraphics(base: Feature<LineString>, _opts?: IBaseGraphicOptions): Feature<MultiLineString> {
         const c = base.geometry.coordinates;
         const points = anchors(base);
 

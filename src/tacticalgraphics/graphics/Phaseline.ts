@@ -11,16 +11,16 @@ export class Phaseline extends TacticalGraphicsBase {
         this.name = tacticalGraphicName;
     }
 
-    generateGraphics(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<LineString> {
+    generateGraphics(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<LineString> {
         return base;
     }
 
-    generateHandles(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
+    generateHandles(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
         let baseCoords = base.geometry.coordinates;
         return this.asMultiPointFeature([baseCoords[0], baseCoords[baseCoords.length - 1]]);
     }
 
-    generateLabels(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
         let baseCoords = base.geometry.coordinates;
         return this.asMultiPointFeature([baseCoords[0], baseCoords[baseCoords.length - 1]]);
     };
@@ -38,16 +38,16 @@ export class ObstacleLine extends TacticalGraphicsBase {
     }
 
     /** The drawn line, undecorated — the teeth are drawn in screen space. @see Obstacle */
-    generateGraphics(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<LineString> {
+    generateGraphics(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<LineString> {
         return this.asLineStringFeature(base.geometry.coordinates);
     }
 
-    generateHandles(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
+    generateHandles(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
         let baseCoords = base.geometry.coordinates;
         return this.asMultiPointFeature([baseCoords[0], baseCoords[baseCoords.length - 1]]);
     }
 
-    generateLabels(base: Feature<LineString>, opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
+    generateLabels(base: Feature<LineString>, _opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
         let baseCoords = base.geometry.coordinates;
         return this.asMultiPointFeature([baseCoords[0], baseCoords[baseCoords.length - 1]]);
     };

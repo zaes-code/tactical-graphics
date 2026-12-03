@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The ring mission tasks' decoration, against MIL-STD-2525E Tables L-VIII and L-XXI
  *

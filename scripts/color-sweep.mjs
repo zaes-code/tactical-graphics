@@ -271,7 +271,9 @@ for (const name of NAMES) {
     if (ca.join(',') !== cb.join(',')) buckets.different.push(`${name}: ol [${ca.join(' ')}] mlb [${cb.join(' ')}]`);
     else buckets.agree.push(name);
 
-    if (drawsAsObstacle(name) && !(ca.includes(GREEN) && cb.includes(GREEN))) {
+    // 2525E's overhead wire is the one obstacle drawn in a color of its own, purple pylons on a
+    // black wire, which the doctrinal-color check below covers.
+    if (drawsAsObstacle(name) && name !== 'OverheadWire' && !(ca.includes(GREEN) && cb.includes(GREEN))) {
         buckets.notGreen.push(`${name}: obstacle — ol ${ca.includes(GREEN) ? 'green' : 'NOT green'}, mlb ${cb.includes(GREEN) ? 'green' : 'NOT green'}`);
     }
     const wanted = doctrinalColors(name);

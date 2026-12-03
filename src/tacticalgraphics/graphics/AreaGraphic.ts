@@ -20,15 +20,15 @@ export class AreaGraphic extends TacticalGraphicsBase {
         this.name = tacticalGraphicName;
     }
 
-    generateGraphics(base: Feature<Polygon>, opts: IBaseGraphicOptions | undefined): Feature<Polygon> {
+    generateGraphics(base: Feature<Polygon>, _opts: IBaseGraphicOptions | undefined): Feature<Polygon> {
         return base;
     }
 
-    generateHandles(base: Feature<Polygon>, opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
+    generateHandles(base: Feature<Polygon>, _opts: IBaseGraphicOptions | undefined): Feature<MultiPoint> {
         return this.asMultiPointFeature([base.geometry.coordinates[0][0]]);
     }
 
-    generateLabels(base: Feature<Polygon>, opts: IBaseGraphicOptions | undefined): Feature<Point> {
+    generateLabels(base: Feature<Polygon>, _opts: IBaseGraphicOptions | undefined): Feature<Point> {
         let center = geometryService.getPolygonCenter(base);
         return center;
     };
@@ -65,11 +65,11 @@ export class EncirclementArea extends TacticalGraphicsBase<EncirclementAreaOptio
         return this.asMultiLineStringFeature(base.geometry.coordinates);
     }
 
-    generateHandles(base: Feature<Polygon>, opts: EncirclementAreaOptions | undefined): Feature<MultiPoint> {
+    generateHandles(base: Feature<Polygon>, _opts: EncirclementAreaOptions | undefined): Feature<MultiPoint> {
         return this.asMultiPointFeature([base.geometry.coordinates[0][0]]);
     }
 
-    generateLabels(base: Feature<Polygon>, opts: EncirclementAreaOptions | undefined): Feature<Point> {
+    generateLabels(base: Feature<Polygon>, _opts: EncirclementAreaOptions | undefined): Feature<Point> {
         let center = geometryService.getPolygonCenter(base);
         return center;
     };
@@ -80,15 +80,15 @@ export class FortifiedArea extends TacticalGraphicsBase {
     type: string = "Polygon";
 
     /** The drawn area, undecorated — the merlons are drawn in screen space. @see Obstacle */
-    generateGraphics(base: Feature<Polygon>, opts?: EncirclementAreaOptions): Feature<Polygon> {
+    generateGraphics(base: Feature<Polygon>, _opts?: EncirclementAreaOptions): Feature<Polygon> {
         return this.asPolygonFeature(base.geometry.coordinates);
     }
 
-    generateHandles(base: Feature<Polygon>, opts: EncirclementAreaOptions | undefined): Feature<MultiPoint> {
+    generateHandles(base: Feature<Polygon>, _opts: EncirclementAreaOptions | undefined): Feature<MultiPoint> {
         return this.asMultiPointFeature([base.geometry.coordinates[0][0]]);
     }
 
-    generateLabels(base: Feature<Polygon>, opts: EncirclementAreaOptions | undefined): Feature<Point> {
+    generateLabels(base: Feature<Polygon>, _opts: EncirclementAreaOptions | undefined): Feature<Point> {
         let center = geometryService.getPolygonCenter(base);
         return center;
     };
@@ -114,15 +114,15 @@ export class Obstacle extends TacticalGraphicsBase<EncirclementAreaOptions> {
      * function at a constant number of screen pixels. `StrongPoint` has always worked this
      * way. See `obstacleAreaStyles` in `openlayerStyles.ts`.
      */
-    generateGraphics(base: Feature<Polygon>, opts?: EncirclementAreaOptions): Feature<Polygon> {
+    generateGraphics(base: Feature<Polygon>, _opts?: EncirclementAreaOptions): Feature<Polygon> {
         return this.asPolygonFeature(base.geometry.coordinates);
     }
 
-    generateHandles(base: Feature<Polygon>, opts: EncirclementAreaOptions | undefined): Feature<MultiPoint> {
+    generateHandles(base: Feature<Polygon>, _opts: EncirclementAreaOptions | undefined): Feature<MultiPoint> {
         return this.asMultiPointFeature([base.geometry.coordinates[0][0]]);
     }
 
-    generateLabels(base: Feature<Polygon>, opts: EncirclementAreaOptions | undefined): Feature<Point> {
+    generateLabels(base: Feature<Polygon>, _opts: EncirclementAreaOptions | undefined): Feature<Point> {
         let center = geometryService.getPolygonCenter(base);
         return center;
     };
@@ -138,15 +138,15 @@ export class ObstacleFree extends TacticalGraphicsBase<EncirclementAreaOptions> 
     }
 
     /** The drawn area, undecorated — the inward teeth are drawn in screen space. @see Obstacle */
-    generateGraphics(base: Feature<Polygon>, opts?: EncirclementAreaOptions): Feature<Polygon> {
+    generateGraphics(base: Feature<Polygon>, _opts?: EncirclementAreaOptions): Feature<Polygon> {
         return this.asPolygonFeature(base.geometry.coordinates);
     }
 
-    generateHandles(base: Feature<Polygon>, opts: EncirclementAreaOptions | undefined): Feature<MultiPoint> {
+    generateHandles(base: Feature<Polygon>, _opts: EncirclementAreaOptions | undefined): Feature<MultiPoint> {
         return this.asMultiPointFeature([base.geometry.coordinates[0][0]]);
     }
 
-    generateLabels(base: Feature<Polygon>, opts: EncirclementAreaOptions | undefined): Feature<Point> {
+    generateLabels(base: Feature<Polygon>, _opts: EncirclementAreaOptions | undefined): Feature<Point> {
         let center = geometryService.getPolygonCenter(base);
         return center;
     };

@@ -21,7 +21,7 @@
  *   constant number of screen pixels at every zoom and a metric offset is not.
  */
 
-import type {PaintContext, ProjectedPosition} from '../core/paint';
+import type {PaintContext, ProjectedBounds, ProjectedPosition} from '../core/paint';
 import {getFullSizeDecorations} from '../core/config';
 
 /** Total length of a path, in projected meters. */
@@ -607,23 +607,96 @@ function alongRun(
     run: ProjectedPosition[],
     itemLength: number,
     gap: number,
-    item: (from: number, to: number) => ProjectedPosition[],
+    item: (from: number, to: number, at: (distance: number) => PathPoint) => ProjectedPosition[],
+    bounds?: ProjectedBounds,
 ): ProjectedPosition[] {
     const cumulative = [0];
     for (let i = 1; i < run.length; i++) {
         cumulative.push(cumulative[i - 1] + Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]));
     }
     const total = cumulative[cumulative.length - 1];
+    const at = pathLocator(run, cumulative);
 
     const out: ProjectedPosition[] = [];
     let next = 1;
     for (const from of centredRun(total, itemLength, gap)) {
         while (next < run.length && cumulative[next] <= from) out.push(run[next++]);
-        out.push(...item(from, from + itemLength));
+        const points = item(from, from + itemLength, at);
+        // Off the view, the plain run stands in for the item: its own vertices carry on through
+        // the span instead of being dropped, so nothing on screen moves. @see PaintContext.decorationBounds
+        if (bounds && !meetsBounds(points, bounds)) continue;
+        appendAll(out, points);
         while (next < run.length && cumulative[next] <= from + itemLength) next++;
     }
     while (next < run.length) out.push(run[next++]);
     return out;
+}
+
+/**
+ * Appends `items` to `out` one at a time.
+ *
+ * **Never `out.push(...items)` for a decorated path.** A spread passes every element as an
+ * argument, and V8 throws "Maximum call stack size exceeded" past roughly a hundred thousand.
+ * A screen-sized decoration's count grows with the path's length on screen, so a 30 km
+ * obstacle belt crossed that at zoom 21 and the whole paint threw.
+ */
+export function appendAll<T>(out: T[], items: readonly T[]): T[] {
+    for (let i = 0; i < items.length; i++) out.push(items[i]);
+    return out;
+}
+
+/** Whether any part of the box around `points` meets `bounds`. */
+function meetsBounds(points: readonly ProjectedPosition[], bounds: ProjectedBounds): boolean {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [x, y] of points) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+    }
+    return maxX >= bounds.minX && minX <= bounds.maxX && maxY >= bounds.minY && minY <= bounds.maxY;
+}
+
+/** `bounds` grown by `by` on every side. */
+function expandBounds(bounds: ProjectedBounds, by: number): ProjectedBounds {
+    return {minX: bounds.minX - by, minY: bounds.minY - by, maxX: bounds.maxX + by, maxY: bounds.maxY + by};
+}
+
+/** A point on a path and the unit direction of the segment it falls on. @see pathPointAt */
+export interface PathPoint {
+    point: ProjectedPosition;
+    dir: ProjectedPosition;
+}
+
+/**
+ * {@link pathPointAt} for distances asked in increasing order, from the run's cumulative lengths.
+ *
+ * The same answer, found by a cursor that only moves forward instead of a walk from the start for
+ * every item, which made a long smooth outline quadratic in its decoration count.
+ */
+function pathLocator(path: ProjectedPosition[], cumulative: number[]): (distance: number) => PathPoint {
+    let i = 0;
+    return (distance: number): PathPoint => {
+        const d = Math.max(0, distance);
+        if (d < cumulative[i]) i = 0;
+        while (i < path.length - 1) {
+            const length = cumulative[i + 1] - cumulative[i];
+            if (length !== 0 && d - cumulative[i] <= length) {
+                const a = path[i];
+                const b = path[i + 1];
+                const segment = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                const dir: ProjectedPosition = [(b[0] - a[0]) / segment, (b[1] - a[1]) / segment];
+                const along = d - cumulative[i];
+                return {point: [a[0] + dir[0] * along, a[1] + dir[1] * along], dir};
+            }
+            i++;
+        }
+        i = Math.max(0, path.length - 2);
+        return pathPointAt(path, d);
+    };
 }
 
 /**
@@ -649,14 +722,15 @@ export function crenellatedPath(
     baseMap: number,
     gapMap: number,
     side: number | 'up',
+    bounds?: ProjectedBounds,
 ): ProjectedPosition[] {
     if (path.length < 2 || baseMap <= 0) return path;
     const out: ProjectedPosition[] = [path[0]];
 
     for (const run of splitAtCorners(path)) {
-        out.push(...alongRun(run, baseMap, gapMap, (from, to) => {
-            const left = pathPointAt(run, from);
-            const right = pathPointAt(run, to);
+        appendAll(out, alongRun(run, baseMap, gapMap, (from, to, at) => {
+            const left = at(from);
+            const right = at(to);
             const sideSign = side === 'up' ? upSign(left.dir) : side;
             const dx = right.point[0] - left.point[0];
             const dy = right.point[1] - left.point[1];
@@ -669,7 +743,7 @@ export function crenellatedPath(
                 ],
                 right.point,
             ];
-        }));
+        }, bounds));
     }
     return out;
 }
@@ -865,12 +939,12 @@ export function upSign(dir: ProjectedPosition): number {
  * drawn clockwise, so the winding is measured and the side sign derived from it —
  * without that, the same area drawn the other way round grows its teeth inward.
  */
-export function obstacleRing(ring: ProjectedPosition[], resolution: number, outward: boolean): ProjectedPosition[] {
+export function obstacleRing(ring: ProjectedPosition[], resolution: number, outward: boolean, bounds?: ProjectedBounds): ProjectedPosition[] {
     const {heightMap, baseMap, gapMap} = obstacleToothSize(ring, true, resolution);
     if (heightMap <= 0) return ring;
     const outwardIsLeft = ringIsClockwise(ring);
     const sideSign = outward === outwardIsLeft ? 1 : -1;
-    return crenellatedPath(ring, heightMap, baseMap, gapMap, sideSign);
+    return crenellatedPath(ring, heightMap, baseMap, gapMap, sideSign, bounds);
 }
 
 /** Square merlon dimensions, in screen pixels before `decorationScale`. */
@@ -909,14 +983,15 @@ export function castellatedPath(
     crenelMap: number,
     heightMap: number,
     side: number | 'up',
+    bounds?: ProjectedBounds,
 ): ProjectedPosition[] {
     if (path.length < 2 || merlonMap <= 0) return path;
     const out: ProjectedPosition[] = [path[0]];
 
     for (const run of splitAtCorners(path)) {
-        out.push(...alongRun(run, merlonMap, crenelMap, (from, to) => {
-            const left = pathPointAt(run, from);
-            const right = pathPointAt(run, to);
+        appendAll(out, alongRun(run, merlonMap, crenelMap, (from, to, at) => {
+            const left = at(from);
+            const right = at(to);
             const sign = side === 'up' ? upSign(left.dir) : side;
             const ln: ProjectedPosition = [-left.dir[1] * sign, left.dir[0] * sign];
             const rn: ProjectedPosition = [-right.dir[1] * sign, right.dir[0] * sign];
@@ -926,13 +1001,13 @@ export function castellatedPath(
                 [right.point[0] + rn[0] * heightMap, right.point[1] + rn[1] * heightMap],
                 right.point,
             ];
-        }));
+        }, bounds));
     }
     return out;
 }
 
 /** A fortified ring's merlons, sized against the shape at this resolution. */
-export function fortifiedRing(ring: ProjectedPosition[], resolution: number): ProjectedPosition[] {
+export function fortifiedRing(ring: ProjectedPosition[], resolution: number, bounds?: ProjectedBounds): ProjectedPosition[] {
     const scale = decorationScale(ring, true, resolution, FORTIFIED_HEIGHT_PX, FORTIFIED_MERLON_PX, FORTIFIED_MIN_PX);
     if (scale <= 0) return ring;
     return castellatedPath(
@@ -941,6 +1016,7 @@ export function fortifiedRing(ring: ProjectedPosition[], resolution: number): Pr
         FORTIFIED_CRENEL_PX * scale * resolution,
         FORTIFIED_HEIGHT_PX * scale * resolution,
         ringIsClockwise(ring) ? 1 : -1,
+        bounds,
     );
 }
 
@@ -1089,6 +1165,7 @@ export function wavePath(
     amplitudeMap: number,
     sideSign: number,
     offsetMap = 0,
+    bounds?: ProjectedBounds,
 ): ProjectedPosition[] {
     const total = pathLength(path);
     if (path.length < 2 || wavelengthMap <= 0 || total === 0) return offsetPath(path, sideSign, offsetMap);
@@ -1102,11 +1179,24 @@ export function wavePath(
         return [at.point[0] + n[0] * offsetMap, at.point[1] + n[1] * offsetMap];
     };
 
+    let offRun: ProjectedPosition | undefined;
     for (let i = 0; i < count; i++) {
         const from = pathPointAt(path, i * wavelength);
         const to = pathPointAt(path, (i + 1) * wavelength);
         const a = shifted(from);
         const b = shifted(to);
+        // A wave off the view is its chord: the same two ends, so the waves on screen are where
+        // they would be either way. @see PaintContext.decorationBounds
+        if (bounds && !meetsBounds([a, b], expandBounds(bounds, Math.abs(amplitudeMap)))) {
+            if (i === 0) out.push(a);
+            // Chords along one segment are one straight line, so the last stands for them all.
+            const sameRun = offRun !== undefined && offRun[0] === from.dir[0] && offRun[1] === from.dir[1] && to.dir[0] === from.dir[0] && to.dir[1] === from.dir[1];
+            if (sameRun) out[out.length - 1] = b;
+            else out.push(b);
+            offRun = to.dir[0] === from.dir[0] && to.dir[1] === from.dir[1] ? from.dir : undefined;
+            continue;
+        }
+        offRun = undefined;
         const dx = b[0] - a[0];
         const dy = b[1] - a[1];
         const chord = Math.hypot(dx, dy) || 1;

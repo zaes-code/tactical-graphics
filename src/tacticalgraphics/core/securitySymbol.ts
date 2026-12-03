@@ -194,6 +194,8 @@ export const CENTER_SYMBOL_GRAPHICS: ReadonlySet<TacticalGraphicName> = new Set(
     TacticalGraphicName.Capture,
     TacticalGraphicName.Evacuate,
     TacticalGraphicName.Recover,
+    // Field A on 342900: the unit advancing, in the arrow's tail. @see advanceToContactSymbol
+    TacticalGraphicName.AdvanceToContact,
 ]);
 
 /**

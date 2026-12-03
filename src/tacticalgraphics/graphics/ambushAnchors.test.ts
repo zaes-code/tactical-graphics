@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # APP-06 141700's three anchor points, all of them placed
  *
@@ -35,7 +36,6 @@ const NAME = TacticalGraphicName.Ambush;
 const CLICKS: Position[] = [[0.08, 0], [0, 0.05], [0, -0.05]];
 
 const meters = (a: Position, b: Position) => turf.distance(turf.point(a), turf.point(b), {units: 'meters'});
-const gap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 const anchors = (clicks: Position[]) => normalizeDrawnBase(NAME, clicks);
 
 describe('141700 places all three of its anchor points', () => {

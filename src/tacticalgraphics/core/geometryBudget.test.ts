@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # No graphic may emit an absurd amount of geometry
  *

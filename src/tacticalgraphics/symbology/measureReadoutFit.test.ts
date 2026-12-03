@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A read-out nobody can see is not a read-out
  *

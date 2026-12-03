@@ -21,7 +21,7 @@ import {LineString, MultiPoint} from 'ol/geom';
 import {toLonLat} from 'ol/proj';
 import type {Position} from 'geojson';
 import {baseVertexCount, handleContract, isRectangular, normalizeDrawnBase, usesDrawnAnchors} from '@zaes/tactical-graphics';
-import {drawsAsObstacle, getObstacleColor} from '@zaes/tactical-graphics';
+import {drawsAsObstacle, getObstacleColor, OVERHEAD_WIRE_PYLON_2525E} from '@zaes/tactical-graphics';
 import {getController} from './controllerRegistry';
 import {LineGraphicController} from './controllers/LineGraphicController';
 import {PROVEN_GRAPHICS} from './provenGraphics';
@@ -397,7 +397,9 @@ describe('hostility survives a bag-only stamp, as restore and consumers produce'
         const colors = strokeColors(bagOnly(name));
         expect(colors.length).toBeGreaterThan(0);
         expect(colors).not.toContain(normalize(HOSTILE_RED));
-        expect(colors).toContain(normalize(getObstacleColor()!));
+        // 2525E's overhead wire is the one obstacle with a color of its own: purple pylons.
+        const own = name === TacticalGraphicName.OverheadWire ? OVERHEAD_WIRE_PYLON_2525E : getObstacleColor()!;
+        expect(colors).toContain(normalize(own));
     });
 });
 

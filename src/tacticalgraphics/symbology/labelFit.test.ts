@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A label may not leave the shape it belongs to
  *
@@ -98,7 +99,7 @@ describe('fitLabelScale', () => {
 
     it('caps the designation and its date-time group as one block', () => {
         const ctx = context(100);
-        const withRing = {...feature(box(10000, 5000)), properties: {
+        const withRing = {...feature(box(5000, 2500)), properties: {
             name: TacticalGraphicName.AssemblyArea,
             label: 'ALPHA',
             startDate: '021200ZJUN26',
@@ -107,9 +108,8 @@ describe('fitLabelScale', () => {
         const paints = areaDefaultLabelPaint(TacticalGraphicName.AssemblyArea)(withRing, ctx);
         const scales = paints.map(p => p.text?.scale);
 
-        // Both marks at one scale: they are separately anchored but read as one block, and
-        // fitting each alone lets the pair leave a shape neither leaves by itself.
-        expect(new Set(scales).size).toBe(1);
+        // One block, the name over the dates, fitted as a whole.
+        expect(scales.filter(s => s !== undefined)).toHaveLength(1);
         expect(scales[0]!).toBeLessThan(1);
     });
 });

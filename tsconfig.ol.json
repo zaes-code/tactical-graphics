@@ -34,9 +34,7 @@
   "include": [
     "src/components/openlayers/**/*.ts",
     "src/utils/graphicLinkRegistry.ts",
-    "src/utils/isEmpty.ts",
-    "src/utils/scaleAndRotateCoordinates.ts",
-    "src/utils/svgToGeoJson.ts"
+    "src/utils/isEmpty.ts"
   ],
   "exclude": [
     "src/components/openlayers/**/*.test.ts",

@@ -62,7 +62,7 @@ const MIL_STD_2525_ONLY = [TacticalGraphicSpecification.MIL_STD_2525] as const;
  * Table A-32, so a claim can be checked against the standard rather than taken on
  * trust. Where APP-06 has no code and MIL-STD-2525 does, the comment says so.
  *
- * **324 graphics: 289 in MIL-STD-2525E, 5 of them only there; 226 in both FM 1-02.2 and APP-06,
+ * **324 graphics: 288 in MIL-STD-2525E, 5 of them only there; 226 in both FM 1-02.2 and APP-06,
  * 8 FM 1-02.2 only, 85 APP-06 only**. The axis runs both ways, which it did not when it was first added -- every
  * graphic was then in FM 1-02.2, so filtering by that specification hid nothing. Count it,
  * don't trust it. for the source document and how the mapping was derived.
@@ -479,13 +479,16 @@ const NOT_IN_MIL_STD_2525: ReadonlySet<TacticalGraphicName> = new Set([
     TacticalGraphicName.Locate, // 343900
     TacticalGraphicName.Recover, // 344600
     TacticalGraphicName.HumanTerrain, // 370100
+    // In 2525E but not as a drawable symbol: 140500 is "Reserved for hierarchical purposes" (p478),
+    // and only its children 140501-140504 are drawn. APP-6(E) draws 140500 itself (p458).
+    TacticalGraphicName.FieldsOfFire, // 140500
 ]);
 
 /**
  * Which specifications define each graphic: MIL-STD-2525 for every graphic MIL-STD-2525E
  * Change 1 has, then FM 1-02.2 and APP-06 as tagged by hand. Listed in that order.
  *
- * **289 of 324 graphics are in MIL-STD-2525.** Count it, don't trust it.
+ * **288 of 324 graphics are in MIL-STD-2525.** Count it, don't trust it.
  */
 export const GRAPHIC_SPECIFICATIONS: Record<TacticalGraphicName, readonly TacticalGraphicSpecification[]> = (() => {
     // One frozen array per combination, shared like the consts above, so a caller that

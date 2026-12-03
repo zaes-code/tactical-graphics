@@ -14,7 +14,8 @@
  *         return new URL('./maplibre-gl-worker.mjs', e).href;
  *     }
  *
- * Bundled by CRA / webpack 5, `import.meta.url` is not an `http(s):` URL, so that
+ * Bundled by a tool that rewrites it (this was found under CRA and webpack 5, before the
+ * move to Vite), `import.meta.url` is not an `http(s):` URL, so that
  * guard returns the empty string — and `new Worker('')` cheerfully spawns a
  * worker pointing at **the document itself**. It starts, it never errors, and it
  * answers nothing.
@@ -33,8 +34,8 @@
  *
  * `maplibre-gl-worker.mjs` opens with `import ... from "./maplibre-gl-shared.mjs"`,
  * so the sibling has to sit beside it. Copying only the worker fails in the most
- * misleading way available: CRA's dev server answers any unknown path with
- * `index.html` and a **200**, so the worker's import resolves to a page of HTML,
+ * misleading way available: a dev server that answers any unknown path with
+ * `index.html` and a **200** (CRA's did) resolves the worker's import to a page of HTML,
  * the module fails to parse, and the worker dies without a single console entry.
  * A `curl` of the missing file returning 200 is what finally gave it away.
  *

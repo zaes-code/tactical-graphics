@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {readFileSync} from 'fs';
 import {join} from 'path';
 import {GRAPHIC_ENTITY_CODES, getEntityCode, getNameByEntityCode, listEntityCodes, listEntityVariantCodes, listNamesByEntityCode, resolveEntityCode} from './entityCodes';

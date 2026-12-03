@@ -12,7 +12,7 @@
 import Map from 'ol/Map';
 import View from 'ol/View';
 import type {Feature as GeoFeature, Geometry} from 'geojson';
-import {TacticalGraphicName, toSnapshot} from '@zaes/tactical-graphics';
+import {SNAPSHOT_VERSION, TacticalGraphicError, TacticalGraphicName, toSnapshot, UnsupportedSnapshotVersionError} from '@zaes/tactical-graphics';
 import {createTacticalGraphics} from './createTacticalGraphics';
 import {TacticalGraphicsManager} from './TacticalGraphicsManager';
 
@@ -149,3 +149,17 @@ describe('the OpenLayers engine holds "name only" in memory', () => {
         expect(touched).toEqual([]);
     });
 });
+
+describe('the OpenLayers engine refuses a file it cannot read before clearing the map', () => {
+    it('keeps what is drawn when a file is newer than the library or not a collection', () => {
+        const map = makeMap();
+        const engine = createTacticalGraphics(map);
+        engine.restore(toSnapshot([phaseLine('ol-1')]));
+        const newer = {...toSnapshot([phaseLine('ol-2')]), tacticalGraphicsVersion: SNAPSHOT_VERSION + 1};
+        expect(() => engine.restore(newer)).toThrow(UnsupportedSnapshotVersionError);
+        expect(() => engine.restore(null as never)).toThrow(TacticalGraphicError);
+        expect(featuresOf(map, 'ol-1').length).toBeGreaterThan(0);
+        expect(featuresOf(map, 'ol-2')).toHaveLength(0);
+    });
+});
+

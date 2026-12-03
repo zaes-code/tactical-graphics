@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # An end mark's share is a share of the symbol's reach, not of how far the pen travelled
  *

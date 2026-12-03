@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {Feature, LineString, Point, Polygon, Position} from 'geojson';
 import * as turf from './turf';
 import geometryService from './GeometryService';
@@ -244,6 +245,14 @@ describe('GeometryService — waves, bends, S-curves, dashes, zigzag', () => {
 
     it('createSCurve', () => {
         expect(geometryService.createSCurve(P0, P1, MID, 4)).toMatchSnapshot();
+    });
+
+    it('createSCurve keeps a straight run from point 1 when point 2 is drawn next to it', () => {
+        // 2525E p626 / APP-06 343700: the letters sit in a break of that run, so it cannot vanish.
+        const near: Position = [P0[0] + (P1[0] - P0[0]) * 0.02, P0[1] + (P1[1] - P0[1]) * 0.02 + 0.002];
+        const path = geometryService.createSCurve(P0, P1, near, 4);
+        const total = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]);
+        expect(Math.hypot(path[1][0] - path[0][0], path[1][1] - path[0][1])).toBeGreaterThan(total * 0.15);
     });
 
     it('generateZigZag', () => {

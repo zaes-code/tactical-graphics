@@ -1,6 +1,6 @@
 name: Deploy demo to GitHub Pages
 
-# The demo is a static CRA build with no backend, so Pages can serve it as-is.
+# The demo is a static Vite build with no backend, so Pages can serve it as-is.
 #
 # Runs only on the public GitHub mirror. `publish-github.sh` force-rewrites
 # `develop` on every publish, which is fine here for two reasons: a push (even a
@@ -37,8 +37,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      # devDependencies are required: the demo builds through craco, and the
-      # craco alias is what points `@zaes/tactical-graphics` at local source.
+      # devDependencies are required: the demo builds through Vite, and its alias
+      # is what points `@zaes/tactical-graphics` at local source.
       - run: npm ci
 
       - name: Build

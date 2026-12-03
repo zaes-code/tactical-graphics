@@ -26,6 +26,7 @@ import {
     TACTICAL_GRAPHIC_KEY,
     TacticalGraphicName,
     getPaintFunction,
+    configureTacticalGraphics,
     isPaintable,
     resetTacticalGraphicsConfig,
 } from '@zaes/tactical-graphics';
@@ -109,6 +110,9 @@ describe('the paint registry matches what OpenLayers routes', () => {
         // …and the flat color is still set, because that is the documented fallback
         // for a renderer that cannot build the pattern.
         expect(hatched.find(m => m.fill)?.fill?.color).toBeTruthy();
+        // 2525E p482: the hatch is line work, solid and in the outline's own color.
+        const painted = hatched.find(m => m.fill && m.stroke)!;
+        expect(painted.fill!.pattern!.color).toBe(painted.stroke!.color);
     });
 });
 
@@ -186,6 +190,11 @@ describe('asStyleFunction', () => {
  * was true throughout the defect.
  */
 describe('the fire-support lines set their country code on both engines', () => {
+    // The code is APP-6(E)'s `T2 (AS)`; MIL-STD-2525E boxes the designation alone, so under the
+    // default order there is nothing to set. This is about both engines setting it alike where
+    // it is drawn. @see standardsOrder.test.ts
+    beforeEach(() => configureTacticalGraphics({standards: ['APP-6(E)']}));
+
     const WITH_CODE = [
         TacticalGraphicName.FireSupportCoordinationLine,
         TacticalGraphicName.BattlefieldCoordinationLine,

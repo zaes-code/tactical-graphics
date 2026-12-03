@@ -106,8 +106,8 @@ export type SpikeRenderMode = 'canvas' | 'native';
  * Point MapLibre at the worker bundle the app serves.
  *
  * **Required, and its absence is silent.** maplibre-gl v6 finds its own worker by
- * reading `import.meta.url`, which is not an `http(s):` URL once CRA has bundled
- * it — so MapLibre falls back to the empty string and `new Worker('')` spawns a
+ * reading `import.meta.url`, which is not an `http(s):` URL once a bundler has
+ * rewritten it (CRA's did, before the move to Vite) — so MapLibre falls back to the empty string and `new Worker('')` spawns a
  * worker pointing at the document. It starts, never errors, and answers nothing.
  * The map looks fine (raster tiles decode on the main thread) while every GeoJSON
  * source sits at `isSourceLoaded() === false` forever and every vector layer

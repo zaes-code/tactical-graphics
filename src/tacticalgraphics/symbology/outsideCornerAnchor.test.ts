@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A date-time group hung outside a shape's upper left
  *
@@ -136,15 +137,15 @@ describe('the anchor a date block hangs from', () => {
 });
 
 describe('how the two dates read', () => {
-    it('joins them on one line for a zone', () => {
+    it('breaks them after the hyphen', () => {
         const drawn = datePaintOf(zoneLabelPaint(TacticalGraphicName.CallForFireZoneRectangular, false)(feature(rectangle(1000, 200)), context));
-        expect(drawn!.text!.text).toBe('011200ZJUL - 021200ZJUL');
-        expect(drawn!.text!.text).not.toContain('\n');
+        expect(drawn!.text!.text).toBe('011200ZJUL -\n021200ZJUL');
     });
+
 
     it('reads identically in the PsyOps block, which is the same two dates', () => {
         const psyOps = feature(rectangle(1000, 200), TacticalGraphicName.PsyOpsZoneRectangular);
-        expect(outsideCornerDatePaint()(psyOps, context)[0].text!.text).toBe('011200ZJUL - 021200ZJUL');
+        expect(outsideCornerDatePaint()(psyOps, context)[0].text!.text).toBe('011200ZJUL -\n021200ZJUL');
     });
 
     it('drops the separator when only one date was typed', () => {

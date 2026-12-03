@@ -231,10 +231,10 @@ describe('the width in the properties panel', () => {
      * drawn-anchor graphic, because the points already state them. The panel therefore has to
      * derive them, and until it did it reported whatever the *file* carried: 151204 contain
      * read 40 km beside a symbol drawn at 29.8, which is what MapLibre reported from its own
-     * rebuild. @see usesDrawnAnchors, drawnAnchorFrame
+     * rebuild. Contain has since become a drawn line; envelopment keeps the frame. @see
+     * usesDrawnAnchors, drawnAnchorFrame
      */
     it.each([
-        TacticalGraphicName.Contain,
         TacticalGraphicName.Envelopment,
     ])('derives the radius of %s from its anchor points, not from the bag', name => {
         expect(usesDrawnAnchors(name)).toBe(true);

@@ -1,4 +1,4 @@
-import type {PaintContext, PaintFeature, ProjectedBounds, ProjectedPosition} from '../core/paint';
+import {hasLabelClearance, type PaintContext, type PaintFeature, type ProjectedBounds, type ProjectedPosition} from '../core/paint';
 import {distanceAlongPath} from './curvedText';
 import {getAutoPlaceLabels} from '../core/config';
 
@@ -461,14 +461,19 @@ export function isTaken(
      */
     home?: ProjectedPosition,
 ): boolean {
-    const {avoid, avoidLines} = context;
-    if (!getAutoPlaceLabels() || (!avoid?.length && !avoidLines?.length)) return false;
-    if (home && avoidLines?.some(line => isClosed(line) && inRing(at, line) && !inRing(home, line))) return true;
+    if (!getAutoPlaceLabels() || !hasLabelClearance(context)) return false;
+    // The index when there is one, so a label asks only about what is near it; the arrays otherwise.
+    const {clearance} = context;
+    const encloses = (line: ProjectedPosition[]) => isClosed(line) && inRing(at, line) && !inRing(home!, line);
+    if (home && (clearance ? clearance.someLine(at, encloses) : context.avoidLines?.some(encloses))) return true;
     const len = Math.hypot(dx, dy) || 1;
     const [c, s] = [Math.abs(dx / len), Math.abs(dy / len)];
     const halfX = (c * footprint.alongPx + s * footprint.acrossPx) * context.resolution;
     const halfY = (s * footprint.alongPx + c * footprint.acrossPx) * context.resolution;
     const box = {minX: at[0] - halfX, minY: at[1] - halfY, maxX: at[0] + halfX, maxY: at[1] + halfY};
-    if (avoid?.some(b => box.minX < b.maxX && box.maxX > b.minX && box.minY < b.maxY && box.maxY > b.minY)) return true;
-    return !!avoidLines?.some(line => line.some((p, i) => i > 0 && !!clipSegment(line[i - 1], p, box)));
+    const overlaps = (b: ProjectedBounds) => box.minX < b.maxX && box.maxX > b.minX && box.minY < b.maxY && box.maxY > b.minY;
+    const crosses = (a: ProjectedPosition, b: ProjectedPosition) => !!clipSegment(a, b, box);
+    if (clearance) return clearance.someBox(box, overlaps) || clearance.someSegment(box, crosses);
+    if (context.avoid?.some(overlaps)) return true;
+    return !!context.avoidLines?.some(line => line.some((p, i) => i > 0 && crosses(line[i - 1], p)));
 }

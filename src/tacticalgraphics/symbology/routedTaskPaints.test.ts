@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # Turn, relief in place and exfiltrate keep their letters legible, or drop them and the gap
  *
@@ -8,7 +9,7 @@
 
 import type {Paint, PaintContext, PaintFeature, ProjectedPosition} from '../core/paint';
 import {TacticalGraphicName} from '../core/type';
-import {MIN_LEGIBLE_TEXT_PX, resetTacticalGraphicsConfig} from '../core/config';
+import {configureTacticalGraphics, MIN_LEGIBLE_TEXT_PX, resetTacticalGraphicsConfig} from '../core/config';
 import {RATIO_LOCKED_LABEL_FONT_PX, labelScale} from '../core/symbology';
 import {exfiltratePaint, reliefInPlacePaint, turnPaint} from './routedTaskPaints';
 import {missionTaskLabelPaint, scaleOf} from './paintFunctions';
@@ -81,6 +82,7 @@ describe('turn draws its letter at its own scale, and drops it and closes the cu
 });
 
 describe('relief in place and exfiltrate draw their letters at their own scale, and drop them and the gap once under 6 px', () => {
+    afterEach(() => resetTacticalGraphicsConfig());
     /** A route whose lettered segment is `lengthPx` long at 1000 m/px. */
     const route = (name: TacticalGraphicName, lengthPx: number): PaintFeature => {
         const L = lengthPx * 1000;
@@ -101,6 +103,8 @@ describe('relief in place and exfiltrate draw their letters at their own scale, 
         ['RIP', TacticalGraphicName.ReliefInPlace, (label: string) => reliefInPlacePaint(label), 40],
         ['EX', TacticalGraphicName.Exfiltrate, (label: string) => exfiltratePaint(label), 30],
     ])('%s is drawn at its own scale in a gap, then goes with the gap once under 6 px', (label, name, paint, smallPx) => {
+        // FM 1-02.2 is the version that breaks the leg for RIP. @see reliefInPlacePaint
+        configureTacticalGraphics({standards: ['FM 1-02.2']});
         const desired = scaleOf(route(name, 100), context(1000), RATIO_LOCKED_LABEL_FONT_PX);
         expect(RATIO_LOCKED_LABEL_FONT_PX * desired).toBeGreaterThan(MIN_LEGIBLE_TEXT_PX);
         const legible = paint(label)(route(name, 100), context(1000));
@@ -146,5 +150,28 @@ describe('exfiltrate finds a segment that holds EX', () => {
         const at = paints.find(p => p.text)?.geometry.coordinates as ProjectedPosition | undefined;
         expect(at).toBeDefined();
         expect(at![0]).toBeLessThan(20);
+    });
+});
+
+// 341900: 2525E and APP-6(E) set RIP inside the U and leave both legs whole.
+describe('relief in place sets RIP between the legs outside FM', () => {
+    afterEach(() => resetTacticalGraphicsConfig());
+    const L = 100_000;
+    const rip: PaintFeature = {
+        geometry: {
+            type: 'MultiLineString',
+            coordinates: [[[0, L / 2], [L, L / 2]], [[L, L / 2], [L, 0]], [[L, 0], [0, 0]], [[0, 0], [L / 10, L / 20]]],
+        },
+        properties: {name: TacticalGraphicName.ReliefInPlace},
+        bounds: {minX: 0, minY: 0, maxX: L, maxY: L / 2},
+    };
+
+    it.each([['MIL-STD-2525E'], ['APP-6(E)']] as const)('%s', standard => {
+        configureTacticalGraphics({standards: [standard]});
+        const paints = reliefInPlacePaint('RIP')(rip, context(1000));
+        const [x, y] = texts(paints).length ? (paints.find(p => p.text)!.geometry.coordinates as ProjectedPosition) : [NaN, NaN];
+        expect(x).toBeCloseTo(L / 2);
+        expect(y).toBeCloseTo(L / 4);
+        expect(lines(paints).filter(line => line.every(c => c[1] === L / 2))).toHaveLength(1);
     });
 });

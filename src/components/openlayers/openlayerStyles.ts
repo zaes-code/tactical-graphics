@@ -190,6 +190,8 @@ import {
     sweptArcTaskPaint,
     sweptArcTaskSymbol,
     searchAreaSymbol,
+    advanceToContactPaint,
+    advanceToContactSymbol,
     mineClusterPaint,
     minefieldStaticPaint,
     minelinePaint,
@@ -1427,6 +1429,14 @@ export function sweptArcTaskStyleFunc(name: TacticalGraphicName): StyleFunction 
     return withUnitSymbol(asStyleFunction(sweptArcTaskPaint(getLabel(name)), name), sweptArcTaskSymbol);
 }
 
+/**
+ * Advance to contact's line work, with its filled bolt heads, and the host's unit symbol (field A)
+ * in the tail. @see advanceToContactPaint, advanceToContactSymbol
+ */
+export function advanceToContactStyleFunc(): StyleFunction {
+    return withUnitSymbol(asStyleFunction(advanceToContactPaint(), TacticalGraphicName.AdvanceToContact), advanceToContactSymbol);
+}
+
 /** A style function with the host's unit symbol appended, placed by `place`. @see unitSymbolStyle */
 function withUnitSymbol(styled: StyleFunction, place: typeof searchAreaSymbol): StyleFunction {
     return (feature, resolution) => {
@@ -1658,6 +1668,9 @@ const PAINT_LAYER_AREA_LABELS: readonly TacticalGraphicName[] = [
     // engine fell through to the legacy switch and drew a designation the graphic no longer
     // offers. Registering a paint takes two edits — the registry, and this list.
     TacticalGraphicName.AirheadLine,
+    // Their H, dates and flank ENY follow the standards order, which only the paint layer reads.
+    TacticalGraphicName.BaseCamp,
+    TacticalGraphicName.GuerrillaBase,
     /*
      * The maritime areas. Their label blocks exist only in the paint layer, and each of the
      * three arrangements is one this engine's switch cannot express: `LA - T` joins with a
@@ -1707,9 +1720,7 @@ export function getAreaLabelStylesFn(name: TacticalGraphicName): StyleFunction {
     return (f, resolution) => getAreaLabelStylesFromLabels(name, readGraphicLabels(f))(f, resolution);
 }
 
-function getAreaLabelStylesFromLabels(name: TacticalGraphicName, labels: GraphicLabels): StyleFunction {
-    const fullLabel = getFullLabel(name, labels.designation ?? '');
-    const dateLabel = getDateLabel(labels);
+function getAreaLabelStylesFromLabels(name: TacticalGraphicName, _labels: GraphicLabels): StyleFunction {
     switch (name) {
         case TacticalGraphicName.HighDensityAirspaceControlZone:
         case TacticalGraphicName.RestrictedOperationsZone:
@@ -2307,6 +2318,10 @@ function getStyleFromLabels(name: TacticalGraphicName, labels: GraphicLabels, fe
     }
     if (name === TacticalGraphicName.Encirclement) {
         return asStyleFunction(encirclementPaint(), name)(feature, resolution);
+    }
+    // Broken at the bottom for field B under the standard that boxes it. @see baseOutlinePaint
+    if (name === TacticalGraphicName.BaseCamp || name === TacticalGraphicName.GuerrillaBase) {
+        return asStyleFunction(getPaintFunction(name)!.graphic, name)(feature, resolution);
     }
     // Everything else: the plain outline, dashed when planned. **Ported** — 60 of
     // the 75 area graphics reach this branch. @see paintFunctions.ts, `areaOutlinePaint`.

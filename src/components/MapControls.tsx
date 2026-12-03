@@ -38,12 +38,18 @@ import type {EditMode} from '@zaes/tactical-graphics';
 import type {MapEngineCapabilities} from './mapEngine';
 import {getDisplayName, isFieldOfFire, isRectangular, TacticalGraphicHostility, TacticalGraphicName} from '@zaes/tactical-graphics';
 import {GRAPHIC_CATEGORIES, TacticalGraphicCategory} from '@zaes/tactical-graphics';
-import {getSpecifications, TacticalGraphicSpecification} from '@zaes/tactical-graphics';
+import {DEFAULT_STANDARDS, GRAPHIC_ENTITY_CODES, getSpecifications, resolveStandard, TacticalGraphicSpecification} from '@zaes/tactical-graphics';
+import type {SymbologyStandard} from '@zaes/tactical-graphics';
 import {DEFAULT_PALETTE} from '@zaes/tactical-graphics';
 import type {TacticalGraphicsConfigOptions} from '@zaes/tactical-graphics';
 import {getGraphicThumbnailSvg, getGraphicThumbnailUrl} from '@zaes/tactical-graphics/thumbnails';
 
 interface Props {
+    /**
+     * The standards order from the settings: which standard's version each graphic is drawn as.
+     * The list tags every graphic with it, and the search matches it. Unset is the default order.
+     */
+    standards?: readonly SymbologyStandard[];
     /** Arms the draw tool for `name`. The panel calls it when a graphic in the list is clicked. */
     onDrawTacticalGraphics(name: TacticalGraphicName): void;
     /** Abandons the draw in progress. */
@@ -142,6 +148,29 @@ const SPECIFICATION_LABEL: Record<TacticalGraphicSpecification, string> = {
     [TacticalGraphicSpecification.FM1_02_2]: 'FM 1-02.2',
     [TacticalGraphicSpecification.APP6]: 'APP-06',
 };
+
+/** How a resolved standard is tagged on a list row: short, since it sits beside the name. */
+const STANDARD_TAG: Record<SymbologyStandard, string> = {'MIL-STD-2525E': '2525E', 'FM 1-02.2': 'FM', 'APP-6(E)': 'APP-6'};
+
+/**
+ * The standard a list row is drawn as. Dimmed for a graphic only that standard defines, where the
+ * order changes nothing; plain where the order chose it from several.
+ */
+function StandardTag({standard, specifications}: {standard: SymbologyStandard; specifications: readonly TacticalGraphicSpecification[]}) {
+    const chosen = specifications.length > 1;
+    return (
+        <Typography
+            data-testid="standard-tag"
+            title={chosen ? `Drawn as ${standard}'s version (also in ${specifications.map(sp => SPECIFICATION_LABEL[sp]).join(', ')})` : `Only ${standard} defines this graphic`}
+            sx={{fontSize: '0.55rem', fontWeight: 600, letterSpacing: '0.04em', flex: 'none', color: chosen ? 'text.secondary' : 'text.disabled'}}
+        >
+            {STANDARD_TAG[standard]}
+        </Typography>
+    );
+}
+
+/** Case and punctuation folded away, so "app6", "APP-6(E)" and "app-06" all find APP-6. */
+const searchKey = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /**
  * How the panel filters by standard: everything, one standard's graphics, or the ones all three share.
@@ -277,12 +306,16 @@ const isBaked = (ink: ThumbnailInk) =>
 // Keyed by name and ink: the library's own cache keys on name alone.
 const recoloredThumbnails = new Map<string, string>();
 
-function graphicThumbnailUrl(name: TacticalGraphicName, ink: ThumbnailInk): string | undefined {
-    if (isBaked(ink)) return getGraphicThumbnailUrl(name);
-    const key = `${name}|${ink.line}|${ink.label}|${ink.halo}|${ink.obstacle}`;
+/**
+ * The picture beside one option, as the standard it is drawn as: the version the map will draw
+ * under the settings' order, not the default order's.
+ */
+function graphicThumbnailUrl(name: TacticalGraphicName, standard: SymbologyStandard, ink: ThumbnailInk): string | undefined {
+    if (isBaked(ink)) return getGraphicThumbnailUrl(name, standard);
+    const key = `${name}|${standard}|${ink.line}|${ink.label}|${ink.halo}|${ink.obstacle}`;
     const cached = recoloredThumbnails.get(key);
     if (cached) return cached;
-    const svg = getGraphicThumbnailSvg(name);
+    const svg = getGraphicThumbnailSvg(name, standard);
     if (!svg) return undefined;
     const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(recolorThumbnail(svg, ink));
     recoloredThumbnails.set(key, url);
@@ -290,6 +323,7 @@ function graphicThumbnailUrl(name: TacticalGraphicName, ink: ThumbnailInk): stri
 }
 
 const MapControls: React.FC<Props> = ({
+    standards,
     capabilities,
     onDrawTacticalGraphics,
     onCancelDrawing,
@@ -336,16 +370,33 @@ const MapControls: React.FC<Props> = ({
         [enabledCategories, specificationFilter]
     );
 
+    /**
+     * The standard each graphic is drawn as under the settings' order. Recomputed when the order
+     * changes, so the tags and the search follow the settings panel.
+     */
+    const drawnAs = useMemo(() => {
+        const order = standards ?? DEFAULT_STANDARDS;
+        return new Map(ALL_OPTIONS.map(o => [o.value, resolveStandard(o.value, order)] as const));
+    }, [standards]);
+
     const filtered = useMemo(() => {
         const q = search.trim().toLowerCase();
         if (!q) return visibleOptions;
-        return visibleOptions.filter(o =>
-            o.label.toLowerCase().includes(q) ||
-            o.category.toLowerCase().includes(q)
-        );
-    }, [search, visibleOptions]);
+        // A name, a category, an entity code, or the standard a graphic is drawn as: typing
+        // "APP-6" lists what the current order draws from APP-6(E), so a change of order in the
+        // settings shows here.
+        const key = searchKey(q);
+        return visibleOptions.filter(o => {
+            const standard = drawnAs.get(o.value)!;
+            return (
+                o.label.toLowerCase().includes(q) ||
+                o.category.toLowerCase().includes(q) ||
+                (key.length > 0 && (GRAPHIC_ENTITY_CODES[o.value] ?? '').includes(key)) ||
+                (key.length > 1 && (searchKey(standard).includes(key) || searchKey(STANDARD_TAG[standard]).includes(key)))
+            );
+        });
+    }, [search, visibleOptions, drawnAs]);
 
-    const hiddenCategoryCount = ALL_CATEGORIES.length - enabledCategories.size;
     /** Graphics the two filters are hiding between them — what the badge counts. */
     const hiddenGraphicCount = ALL_OPTIONS.length - visibleOptions.length;
 
@@ -544,7 +595,7 @@ const MapControls: React.FC<Props> = ({
                         {/* Items */}
                         {options.map(opt => {
                             const isSelected = selected?.value === opt.value;
-                            const thumbnail = graphicThumbnailUrl(opt.value, thumbnailInk);
+                            const thumbnail = graphicThumbnailUrl(opt.value, drawnAs.get(opt.value) ?? resolveStandard(opt.value), thumbnailInk);
                             return (
                                 <Box
                                     key={opt.value}
@@ -593,6 +644,7 @@ const MapControls: React.FC<Props> = ({
                                     }}>
                                         {opt.label}
                                     </Typography>
+                                    <StandardTag standard={drawnAs.get(opt.value)!} specifications={opt.specifications}/>
                                     {opt.isNew && (
                                         <Typography sx={{
                                             fontSize: '0.55rem',
@@ -641,6 +693,14 @@ const MapControls: React.FC<Props> = ({
                             {selected.label}
                         </Typography>
                         <Box sx={{display: 'flex', gap: 0.5, flexWrap: 'wrap'}}>
+                            <Tooltip title={`Defined in ${selected.specifications.map(sp => SPECIFICATION_LABEL[sp]).join(', ')}. The settings' standards order picks the version drawn.`}>
+                                <Chip
+                                    data-testid="drawn-as"
+                                    label={`Drawn as ${drawnAs.get(selected.value)}`}
+                                    size="small"
+                                    sx={{fontSize: '0.65rem', height: 18, border: 1, borderColor: 'divider', backgroundColor: 'action.selected'}}
+                                />
+                            </Tooltip>
                             {selected.isNew && (
                                 <Chip label="NEW" size="small" sx={{
                                     fontSize: '0.6rem', fontWeight: 700, height: 18,

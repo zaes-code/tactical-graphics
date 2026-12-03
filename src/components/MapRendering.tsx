@@ -22,6 +22,7 @@ import {
     TacticalGraphicName,
     TacticalGraphicsConfig,
     TacticalGraphicsConfigOptions,
+    completeStandards,
     setTacticalGraphicsConfig,
 } from '@zaes/tactical-graphics';
 
@@ -132,7 +133,19 @@ function loadGraphicsSettings(): TacticalGraphicsConfigOptions {
     if (stored) {
         try {
             const parsed = JSON.parse(stored);
-            if (parsed && typeof parsed === 'object') return parsed as TacticalGraphicsConfigOptions;
+            if (parsed && typeof parsed === 'object') {
+                const loaded = parsed as TacticalGraphicsConfigOptions;
+                // A stored order the library no longer accepts (an edition it has since dropped)
+                // would throw on start-up; the default order is the safe answer.
+                if (loaded.standards !== undefined) {
+                    try {
+                        completeStandards(loaded.standards);
+                    } catch {
+                        delete loaded.standards;
+                    }
+                }
+                return loaded;
+            }
         } catch {
             // Corrupt entry — fall through to the defaults rather than blocking start-up.
         }
@@ -485,6 +498,7 @@ const MapRendering: React.FC<MapRenderingProps> = ({darkMode, onToggleDarkMode})
                   */}
                 {capabilities && (
                     <MapControls
+                        standards={settings.standards}
                         capabilities={capabilities}
                         onDrawTacticalGraphics={name => engineRef.current?.startDrawing(name)}
                         onCancelDrawing={() => engineRef.current?.cancelDrawing()}

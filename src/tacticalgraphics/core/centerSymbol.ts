@@ -1,6 +1,6 @@
 import {followTaskSymbol} from '../symbology/followTaskPaints';
 import {securityOperationSymbol} from '../symbology/securityPaints';
-import {searchAreaSymbol, sweptArcTaskSymbol} from '../symbology/unitSymbolPaints';
+import {advanceToContactSymbol, searchAreaSymbol, sweptArcTaskSymbol} from '../symbology/unitSymbolPaints';
 import type {PaintContext} from './paint';
 import {CENTER_SYMBOL_GRAPHICS, escortSymbolSizePx} from './securitySymbol';
 import {TacticalGraphicName} from './type';
@@ -8,7 +8,7 @@ import {lonLatToMercator as toMercator, mercatorToLonLat as toLonLat} from './me
 import type {PaintedGraphic} from './paintedGraphic';
 
 /*
- * Where the six graphics that carry a host-supplied unit symbol put it. Lives beside the
+ * Where the graphics that carry a host-supplied unit symbol put it. Lives beside the
  * adapter rather than in the MapLibre renderer because it needs only the built graphic,
  * so any renderer that builds from the adapter can place the symbol without the MapLibre one.
  */
@@ -46,8 +46,8 @@ function escortCenter(
 }
 
 /**
- * Where a graphic's host-supplied unit symbol goes, and how big it is — for whichever of the
- * six carries one.
+ * Where a graphic's host-supplied unit symbol goes, and how big it is — for whichever graphic
+ * carries one. @see CENTER_SYMBOL_GRAPHICS
  *
  * **A function of its own, because the dispatch is the part that broke.** The three arms
  * below each ask the library the question its own family answers; the bug was in which arm a
@@ -73,6 +73,7 @@ export function centerSymbolPlacement(
         return followTaskCenter(graphic, context);
     }
     if (graphic.name === TacticalGraphicName.SearchArea) return unitSymbolCenter(graphic, context, searchAreaSymbol);
+    if (graphic.name === TacticalGraphicName.AdvanceToContact) return unitSymbolCenter(graphic, context, advanceToContactSymbol);
     if (graphic.name === TacticalGraphicName.Capture || graphic.name === TacticalGraphicName.Evacuate || graphic.name === TacticalGraphicName.Recover) {
         return unitSymbolCenter(graphic, context, sweptArcTaskSymbol);
     }
@@ -136,7 +137,7 @@ export function securityOperationCenter(
 }
 
 /**
- * Search Area's and the swept-arc tasks' unit symbol, from the drawn line work (projected metres,
+ * Search Area's, the swept-arc tasks' and Advance to Contact's unit symbol, from the drawn line work (projected metres,
  * as the follow tasks read it). @see unitSymbolPaints
  */
 function unitSymbolCenter(

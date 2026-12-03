@@ -190,7 +190,8 @@ export function drawnAnchorFrame(name: TacticalGraphicName, coords: Position[] |
         }
 
         case TacticalGraphicName.Contain: {
-            const frame = frameFromAnchors(coords);
+            // The opening's two ends; a third point is the arrow's tail and not part of the frame.
+            const frame = frameFromAnchors(coords.slice(0, 2));
             return frame && {
                 center: frame.center,
                 size: frame.size,

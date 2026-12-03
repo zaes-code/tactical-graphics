@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # The graphics a standard identity must not reach
  *
@@ -74,7 +75,7 @@ describe('supportsHostility', () => {
         // Not listed twice: the rule reads the set, so a graphic cannot gain a unit symbol
         // without gaining the identity that frames it.
         CENTER_SYMBOL_GRAPHICS.forEach(name => expect(supportsHostility(name)).toBe(true));
-        expect(CENTER_SYMBOL_GRAPHICS.size).toBe(10);
+        expect(CENTER_SYMBOL_GRAPHICS.size).toBe(11);
     });
 
     it('is false for every CBRN contaminated area, subtypes included', () => {

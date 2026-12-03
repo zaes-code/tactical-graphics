@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * # A label's size must not depend on who built the feature
  *

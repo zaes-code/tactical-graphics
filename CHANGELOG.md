@@ -15,16 +15,168 @@ the npm publish dates — when a version actually became installable.
 
 ## [Unreleased]
 
+## [4.11.0] — 2026-12-02
+
+### Added
+
+- **`standards` in `configureTacticalGraphics`**: the order of preference between MIL-STD-2525E,
+  FM 1-02.2 and APP-6(E), default `['MIL-STD-2525E', 'FM 1-02.2', 'APP-6(E)']`. Each graphic is drawn as
+  the first standard in the order that defines it, as that standard's whole version. New exports:
+  `resolveStandard(name)`, `omittedFields(name)`, `standardProperties(name, properties)`,
+  `getStandards()`, `DEFAULT_STANDARDS`, and the types `SymbologyStandard` and `StandardField`. Values a
+  standard does not box stay in the saved graphic and are simply not drawn or offered; the bundled
+  properties dialog carries them through an edit. **A host with its own properties dialog that rebuilds
+  the amplifier bag from `getGraphicFields` must do the same**: copy the values in `omittedFields(name)`
+  through unchanged, or an edit deletes them. Where FM 1-02.2 has no field rule of its own it follows
+  MIL-STD-2525E's.
+
+- **`restoreSnapshotGraphics(snapshot, resolution, {onSkip})`** reports each feature it could not
+  rebuild (index, name, symbolId and a reason) through the new optional third argument. New types:
+  `RestoreSnapshotOptions` and `SkippedSnapshotFeature`.
+- **`UnsupportedSnapshotVersionError`** (a `TacticalGraphicError`, with `version` and `supported`)
+  and `assertReadableSnapshotVersion(snapshot)`, from the root.
+- **`FILLED_PARTS` and `filledPartsOf(name)`** name the closed rings a graphic draws filled, the twin
+  of `DASHED_PARTS`; `renderTacticalGraphic` stamps them on the graphic as `filledParts`.
+  `advanceToContactPaint` and `advanceToContactSymbol` are exported from the root.
+- **`corridorControlPoints`** in `configureTacticalGraphics` (default `true`) and
+  `getCorridorControlPoints()`. Set it to `false` to leave out the air corridors' control point
+  circles; the rails then meet at each bend.
+- **Contain (151204) takes an optional third point** for MIL-STD-2525E's arrow into the semicircle,
+  with `ENY` in a break of its shaft. Two clicks and a double-click still draw the semicircle alone.
+  `minimumDrawClicks(name)` says how few clicks a draw may finish on.
+- **`getGraphicThumbnailSvg` and `getGraphicThumbnailUrl` take an optional standard**, defaulting to
+  the one the configured order resolves to, and `GRAPHIC_THUMBNAIL_VARIANTS` holds the pictures of the
+  24 graphics whose versions differ, so a picker shows what the map will draw.
+- `TURN_ARC_BEND` and `OVERHEAD_WIRE_PYLON_2525E` are exported from the root.
+
 ### Changed
+
+- **W - W1 stacks on two lines** wherever the date pair is a block of its own: the fire areas and
+  lines, boxed zones, ATI zones, bases, the corps support area and the four direction-of-attack arrows.
+  Text that runs along a path keeps one line. Area, circle and rectangle labels are one block centered
+  on the anchor, instead of a name with the dates hung below it.
+- **The air corridors set their amplifier block above the first leg**, between PT 1 and PT 2, and
+  stack `ACP` over its number inside each circle.
+- **Each standard draws its own version of more graphics.** Control fills its heads under APP-6(E)
+  and keeps them open under FM 1-02.2. The submarine-generated action area prints `SGSA` under
+  MIL-STD-2525E and `SGAA` under APP-6(E). Relief in place sets `RIP` inside the U under 2525E and
+  APP-6(E) and in a break of the leg under FM. The weapons free zone lists its times before its
+  altitudes except under FM. The direction of main attack feint draws 140602's double head with the
+  dashed chevron beyond it under FM, and a single open head under APP-6(E).
+- **Point 1 of the direction of main attack and its feint is the tip of the outer chevron**, so the
+  grip sits on the ink. A saved arrow keeps its points and draws its head slightly further back.
+- **Turn and tactical turn draw a true quarter circle** between points 1 and 2. Point 3 still picks
+  the side the arc bows to. `TURN_MIN_BEND` and `TURN_MAX_BEND` are deprecated, as nothing reads
+  them, and `clampTurnBend` returns `TURN_ARC_BEND` on the given side. A turn saved by an earlier
+  version keeps points 1 and 2, and its point 3 moves onto the arc when it is restored.
+- **Contain is a drawn line of two or three points on both engines**, each point a grip that moves
+  only itself, and the dialog no longer offers a radius. A file saved by an earlier version draws as
+  before.
+- **Nineteen graphics now draw MIL-STD-2525E's version by default**, where they drew APP-6(E)'s fields:
+  the fire support coordination, coordinated fire, no fire, restrictive fire and battlefield
+  coordination lines and the nine free, no and restrictive fire areas no longer print a country code;
+  counterattack by fire prints a bare `CATK`; the forward and rearward passage of lines print no date;
+  limited access area drops field H; the dynamic minefield drops H and its date. The properties dialog
+  stops offering those fields. To keep the earlier look, set
+  `standards: ['APP-6(E)', 'MIL-STD-2525E', 'FM 1-02.2']`.
+- **More graphics follow the standards order, and the default draws MIL-STD-2525E's version of them.**
+  The forward line of own troops prints `FLOT` outside each end, with `ENY` above it when hostile.
+  The overhead wire's pylons are purple. The trip wire is a straight line with a `t` above it, in the
+  identity's color rather than obstacle green (`drawsAsObstacle` answers by the order for it).
+  Base camp and guerrilla base offer and draw H, W - W1 and the echelon (B, a break in the bottom of
+  the outline), and `ENY` on both flanks when hostile. Safe lane or gap draws as the passage lane
+  does, with W - W1 alone past PT 2, and the dialog stops offering T and the width (AM); APP-6(E)'s
+  column of T, AM, W and W1 beside the lane needs an APP-6-first order. The engineer work line's two units share one
+  country code, so the dialog offers one and the lower line repeats it. Under an APP-6-first order:
+  the area of operations prints `AOO`, the artillery target intelligence zones `ATI` (irregular) and
+  `ATI ZONE`, envelopment's head is filled, the airspace coordination areas print APP-6(E)'s grid and
+  time words, and the FLOT, trip wire, bases and work line draw APP-6(E)'s versions as before. Under
+  an FM-first order the limited access area offers and draws W - W1 below its modifier, and the
+  artillery target intelligence zones print `ATI ZONE`. `getLabel(name)` returns the configured
+  standard's literal. `StandardField` gains `echelon` and `width`, and `GraphicFieldSet` an optional
+  `secondCountryCode` flag.
+- **Fields of fire is no longer listed as a MIL-STD-2525E graphic.** 2525E reserves 140500 for its
+  hierarchy and draws only its four children, so the graphic is drawn from APP-6(E) or FM 1-02.2
+  under every order. 288 graphics are in MIL-STD-2525E.
 
 - **The optional `@zaes/military-symbols` peer is `>=0.1.0 <1`** (was `>=0.1`). Every 0.x version
   draws center symbols as before; the bound keeps a future major version, which may change
   `symbolImageProvider`, from being accepted unchecked.
 
-### Changed
-
 - **`milsymbol` is no longer listed as a peer dependency.** Nothing here imports it: a host that draws the
   center symbols with it still passes it in, with `useMilsymbolSecurityOperationSymbols(ms)`, as before.
+
+### Fixed
+
+- **The aviation direction of attack's bow-tie is drawn hollow**, as both standards' Templates draw it.
+  It was filled, which only APP-6(E)'s Examples show.
+- **Obstacle and fortified lines and areas no longer throw at street zoom.** A long obstacle belt,
+  zone, group, free or restricted area, fortified line or area, obstacle line or antitank wall
+  threw "Maximum call stack size exceeded" once its teeth ran past about a hundred thousand
+  points (a 30 km belt at zoom 21). The graphic and, on MapLibre, the rest of the map's update
+  went with it.
+- **Repeated decorations are drawn only near the view.** Teeth, merlons, scallops, mineline
+  mines and the strong point's cross ties are laid along the whole outline at screen size, so their count grew with every zoom
+  step. A new optional `PaintContext.decorationBounds`, filled by both engines, keeps them to
+  the view and one view's width past it; the plain line stands in beyond. What is on screen does
+  not move. At 0.05 m/px an obstacle area went from 56,055 points and 124 ms to 769 points and
+  14 ms.
+- **A MIL-STD-2525E code no longer carries APP-06-only sector values.** `buildGraphicSidc` wrote
+  terrain (digits 19-20) and dismounted mobility (`51`) into codes stamped 2525E, whose Change 1
+  Tables A-XXXVI and A-XXXVII define neither. Both now come out `00` for the two 2525E editions;
+  ask for `standard: 'APP-06(E)(2)'` (or `(1)`) to carry them. 2525D and APP-06 codes are unchanged.
+- **The radiation dose rate contour line takes its dose in T** (`designation`), the one box
+  MIL-STD-2525E Table L-XVIII gives 272200. It offered H, APP-06's box; a dose saved in H still draws
+  when T is empty.
+- **The circular PsyOps zone offers its radius** in the properties dialog. APP-06 242703 sizes it by
+  "one (1) anchor point and a radius", as its 20 circular siblings already were.
+- **Linear target, linear smoke target and final protective fire take more than two points.**
+  MIL-STD-2525E draws them by Line1 ("additional points can be defined to extend the line").
+  The line follows the path, each end bar is square to its own end segment, and the text sits
+  once at the middle of the path. A two-point target draws as before. Trip wire stays at two:
+  its stake and wire are proportions of the distance between its two points.
+- **Label clearance (`autoPlaceLabels`) no longer slows down with the square of the graphics on the map.** Each label now checks only the labels and lines near it, through a spatial index, and lands exactly where it did before: 1,600 graphics take about 0.3 s instead of 3.7 s.
+- **Offsets and decorations hold their ground size at any latitude.** Parallel lines were offset in
+  degrees, so east-west offsets shrank by cos(latitude): a breach opening 40 km wide drew 19 km wide at
+  70° N, with its arms short of points 1 and 2. Breach, bypass, canalize, clear, the axes of advance and
+  every other offset line now end on the operator's points, and the solid arrowheads (ferry crossing,
+  fix, turn) and the difficult ford's zigzag no longer shrink away from the equator. Output changes for
+  graphics drawn away from the equator; at the equator it is unchanged.
+- **A snapshot version written as a string is read.** `"tacticalGraphicsVersion": "3"` was read as
+  version 1, so the four direction-of-attack arrows came back reversed.
+- **A file newer than the library is refused instead of read as current.** `restoreSnapshotGraphics`
+  throws `UnsupportedSnapshotVersionError`; OpenLayers' `restoreTacticalGraphics` restores nothing and
+  says why in its report. Both engines' `restore` check the file before clearing the map and throw, so a
+  refused file leaves the map as it was.
+- **One malformed feature no longer loses the whole file.** A `null` or non-object entry is skipped on
+  both restore paths and the rest come back; a snapshot that is not an object, or whose `features` is
+  not a list, is a `TacticalGraphicError` instead of a raw `TypeError`. A restore at a resolution of
+  zero, below zero or `NaN` treats it as unknown.
+- **`renderTacticalGraphic` checks its numbers and its base before drawing.** `rotation` must be a
+  finite number, and `radius`, `width`, `length` and `decorationSize` finite and above zero; a numeric
+  string is read as its number. A line with no positions, a polygon ring of fewer than 4 and a ring
+  whose vertices are all one point are refused, and latitudes must be within -90 to 90. A line of one position, or of one position
+  repeated, still draws: a draw in progress passes through that state. Each failure is a `TacticalGraphicError` naming the
+  field. Before, a zero radius drew every point on the center and a negative one drew the symbol
+  flipped, both as a success, and `NaN` or `Infinity` was blamed on the control points.
+- **The library no longer writes to the console.** The warnings for a decoration that does not fit and
+  for a passage lane with more than two points are gone; those cases were never errors.
+- **Counterattack by fire (APP-06 340700) draws its small arrow as the plate does:** a dashed shaft
+  ending in a small solid head, on both engines. It drew a solid shaft with an open head.
+- **Advance to contact (APP-06 342900) ends both lightning bolts in solid heads** (they were open), and
+  draws field A, the unit symbol, in the tail between the rails at point N-1, from the host's
+  centre-symbol provider as Search Area and Capture already do. With no provider registered the tail
+  stays empty. Being a centre-symbol graphic, it now takes a hostility.
+- **Search Area's unit symbol (field A) sits on the vertex**, point 1. It sat on the start of one arm,
+  which begins a step out from the vertex.
+- **Encirclement's teeth are closed triangles** on the outline, smoothed or not.
+- **Infiltration and exfiltrate keep a straight run from point 1** for their letters.
+- **The search area's arms meet at the vertex**, point 1, without a short sideways step.
+- **The limited access area's hatch is solid line work** in the outline color, and the 2525E overhead
+  wire is black between its purple pylons.
+- **The aviation direction of attack's shaft stops at the bow-tie**, so no line shows inside the
+  triangles.
+- **The trip wire's stake foot is a smooth quarter circle** in the FM 1-02.2 and APP-6(E) versions.
 
 ### Documentation
 
@@ -2103,7 +2255,8 @@ First public release: MIL-STD-2525E / FM 1-02.2 tactical graphics as plain GeoJS
 
 ---
 
-[Unreleased]: https://github.com/zaes-code/tactical-graphics/compare/v4.10.0...develop
+[Unreleased]: https://github.com/zaes-code/tactical-graphics/compare/v4.11.0...develop
+[4.11.0]: https://github.com/zaes-code/tactical-graphics/compare/v4.10.0...v4.11.0
 [4.10.0]: https://github.com/zaes-code/tactical-graphics/compare/v4.9.0...v4.10.0
 [4.9.0]: https://github.com/zaes-code/tactical-graphics/compare/v4.8.0...v4.9.0
 [4.8.0]: https://github.com/zaes-code/tactical-graphics/compare/v4.7.0...v4.8.0
