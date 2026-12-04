@@ -15,6 +15,16 @@ the npm publish dates — when a version actually became installable.
 
 ## [Unreleased]
 
+### Added
+
+- **MIL-STD-2525C codes**: `buildMilStd2525CSidc(properties, options)` writes a graphic's
+  15-character 2525C code, and `parseMilStd2525CSidc(code)` reads one back (15 characters, or the
+  10-character form with `*`, as NVG writes it; 2525B codes read the same way). Identity with the
+  exercise identities, status, echelon and country travel. `MIL_STD_2525C_CODES` is the table,
+  entity code to 2525C key, for 221 graphics; `isMilStd2525CSidc(code)` tests the shape. The table
+  is derived from Esri's joint-military-symbology-xml mapping (Apache 2.0), credited in the new
+  `NOTICE` file, which the package now ships.
+
 ## [4.11.0] — 2026-12-02
 
 ### Added

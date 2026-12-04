@@ -11,10 +11,10 @@
  * math in EPSG:3857 meters, no DOM, screen sizes as `px × resolution`.
  */
 
-import type {HatchSpec, Paint, PaintContext, PaintFeature} from '../core/paint';
+import type {FillSpec, HatchSpec, Paint, PaintContext, PaintFeature} from '../core/paint';
 import {paintGeometryMembers, paintLineWork} from '../core/paint';
-import {LINE_WIDTH, fontStyle, getColorByHostility, withOpacity} from '../core/symbology';
-import {TacticalGraphicHostility, TacticalGraphicStatus} from '../core/type';
+import {LINE_WIDTH, fontStyle, withOpacity} from '../core/symbology';
+import {TacticalGraphicStatus} from '../core/type';
 import {
     gapFits,
     crenellatedPath,
@@ -27,7 +27,7 @@ import {
     textWidth,
     topmostSegmentIndex,
 } from './decorations';
-import {PLANNED_DASH_PX, identityColorOf, lineColorOf, scaleOf, labelColorOf, showsEny} from './paintFunctions';
+import {PLANNED_DASH_PX, lineColorOf, scaleOf, labelColorOf, showsEny} from './paintFunctions';
 import {labelGapPx} from './labelFit';
 import {terrainHatchColor} from './sectorModifierPaints';
 
@@ -35,16 +35,30 @@ import {terrainHatchColor} from './sectorModifierPaints';
 type AreaPaint = (feature: PaintFeature, context: PaintContext) => Paint[];
 
 /**
- * The translucent diagonal hatch the restricted and limited-access areas are
- * filled with.
+ * The diagonal hatch the hatched areas are filled with.
  *
  * A **symbology** fact rather than a rendering one — FM 1-02.2 draws these areas
  * hatched — so it is described here as parameters and realized by whichever
  * renderer is drawing. A canvas builds a `CanvasPattern`; MapLibre registers a
  * `fill-pattern` image. @see HatchSpec
+ *
+ * **The hatch is solid, in the symbol's own color.** MIL-STD-2525E calls the lines
+ * "part of the fill" (Weapons Free Zone, 172000), and its color rule (2525E p445, APP-6(E)
+ * 8.1.4) gives a control measure one color by standard identity, with yellow CBRN
+ * hatching as the only exception. So a hostile area is hatched red and a friendly one
+ * black or blue. An earlier version thinned the hatch to a quarter opacity, which drew
+ * black hatching as a light gray no standard names.
+ *
+ * The flat `fill.color` returned beside it stays translucent: it is only the fallback a
+ * renderer paints when it cannot build the pattern. @see FillSpec
  */
 function hatch(color: string, sizePx: number, lineWidthPx: number): HatchSpec {
-    return {kind: 'diagonal', color: withOpacity(color, 0.25), sizePx, lineWidthPx};
+    return {kind: 'diagonal', color, sizePx, lineWidthPx};
+}
+
+/** A hatched fill in `color`: the solid hatch, and the translucent wash it falls back to. */
+function hatchedFill(color: string, sizePx: number, lineWidthPx: number): FillSpec {
+    return {color: withOpacity(color, 0.25), pattern: hatch(color, sizePx, lineWidthPx)};
 }
 
 /** The dash a graphic takes when its status is `planned`, or nothing. */
@@ -80,7 +94,7 @@ export function obstacleAreaPaint(options: {outward: boolean; hatched?: boolean}
         return [{
             geometry: {type: 'Polygon', coordinates: toothed},
             stroke: {color, widthPx: LINE_WIDTH()},
-            fill: options.hatched ? {color: withOpacity(color, 0.25), pattern: hatch(color, 8, 1)} : undefined,
+            fill: options.hatched ? hatchedFill(color, 8, 1) : undefined,
         }];
     };
 }
@@ -107,27 +121,22 @@ export function fortifiedAreaPaint(): AreaPaint {
  * The limited-access family — limited access area, the three no-fire areas, and
  * the weapons-free zone. A hatched fill under an outline that dashes when planned.
  *
- * **The hatch is deliberately neutral, not the affiliation color.** It reads as a
- * texture saying "you may not fire here" rather than as line work identifying a
- * side, so it is built from the unaffiliated default whatever the graphic's
- * hostility. The outline still carries the affiliation.
+ * **The hatch is the outline's color**, solid, red when hostile: it is part of the
+ * symbol, not a neutral texture over it. 2525E draws the limited access area's hatch
+ * as black as its outline, and APP-6's no-fire area example hatches a friendly area
+ * blue. @see hatch
+ *
+ * @param options.hatchIsLineWork No longer has any effect: every member's hatch is line
+ *   work now. Kept so existing calls still compile.
  */
 export function limitedAccessAreaPaint(options: {hatchIsLineWork?: boolean} = {}): AreaPaint {
+    void options;
     return feature => {
-        const neutral = getColorByHostility(TacticalGraphicHostility.unknown);
-        /*
-         * **The limited access area's hatch is line work**, solid and in the line color, red when
-         * hostile: 2525E p482 draws it as black as the outline. The other members keep the neutral
-         * texture.
-         */
-        const lineColor = lineColorOf(feature);
-        const pattern: HatchSpec = options.hatchIsLineWork
-            ? {kind: 'diagonal', color: lineColor, sizePx: 16, lineWidthPx: 2}
-            : hatch(neutral, 16, 2);
+        const color = lineColorOf(feature);
         return [{
             geometry: fillableGeometry(feature),
-            fill: {color: withOpacity(options.hatchIsLineWork ? lineColor : neutral, 0.25), pattern},
-            stroke: {color: lineColorOf(feature), widthPx: LINE_WIDTH(), dashPx: plannedDash(feature)},
+            fill: hatchedFill(color, 16, 2),
+            stroke: {color, widthPx: LINE_WIDTH(), dashPx: plannedDash(feature)},
         }];
     };
 }
@@ -267,10 +276,7 @@ export function encirclementPaint(): AreaPaint {
  * The four circular areas that dash and hatch when planned: free fire, restrictive
  * fire, position area for artillery, and the circular airspace-coordination area.
  *
- * The hatch is the *hostility* color rather than the line color, so an unknown
- * or pending area still washes in its own tint — the same choice
- * {@link limitedAccessAreaPaint} makes, and the reason both take it from
- * `identityColorOf` rather than reusing the stroke.
+ * The hatch is the outline's color, solid. @see hatch
  */
 export function freeFireAreaCircularPaint(): AreaPaint {
     return feature => {
@@ -278,9 +284,7 @@ export function freeFireAreaCircularPaint(): AreaPaint {
         const color = lineColorOf(feature);
         return [{
             geometry: strokeableGeometry(feature),
-            fill: isPlanned
-                ? {color: withOpacity(identityColorOf(feature), 0.25), pattern: hatch(identityColorOf(feature), 8, 1)}
-                : undefined,
+            fill: isPlanned ? hatchedFill(color, 8, 1) : undefined,
             stroke: {color, widthPx: LINE_WIDTH(), dashPx: isPlanned ? PLANNED_DASH_PX : undefined},
         }];
     };
@@ -334,10 +338,8 @@ export function zoneOfFirePaint(): AreaPaint {
 /**
  * A hatched area under a solid outline — the restricted-terrain pair.
  *
- * Unlike {@link limitedAccessAreaPaint} the outline never dashes and the hatch is the
- * affiliation color rather than a neutral: these areas say "the ground here is hard to
- * move through", which belongs to whoever is describing it, where a no-fire hatch is a
- * prohibition that reads the same for every side.
+ * Unlike {@link limitedAccessAreaPaint} the outline never dashes. The hatch is solid,
+ * in the outline's color unless a terrain says otherwise. @see hatch
  *
  * `dense` is the severely-restricted variant. APP-06 draws it cross-hatched against the
  * single diagonal of plain restricted terrain, so the two are told apart by texture
@@ -355,15 +357,7 @@ export function restrictedTerrainPaint(options: {dense?: boolean} = {}): AreaPai
         const hatchColor = terrainHatchColor(feature) ?? color;
         return [{
             geometry: fillableGeometry(feature),
-            fill: {
-                color: withOpacity(hatchColor, 0.2),
-                pattern: {
-                    kind: options.dense ? 'cross' : 'diagonal',
-                    color: withOpacity(hatchColor, 0.35),
-                    sizePx: 10,
-                    lineWidthPx: 1,
-                },
-            },
+            fill: {...hatchedFill(hatchColor, 10, 1), pattern: {...hatch(hatchColor, 10, 1), kind: options.dense ? 'cross' : 'diagonal'}},
             stroke: {color, widthPx: LINE_WIDTH()},
         }];
     };

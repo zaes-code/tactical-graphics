@@ -71,8 +71,10 @@ graphics.startDrawing(TacticalGraphicName.PhaseLine, {designation: 'AMBER'});
 
 `parsed.name` is `undefined` when the code is not a control measure, or names one this library
 does not draw. A code that is not 20 or 30 hexadecimal digits throws; `isGraphicSidc(code)`
-checks first. The 15-character codes of MIL-STD-2525C and APP-6(A) or (B) are read by the
-Exchange add-on.
+checks first. A 15-character MIL-STD-2525C code goes through `parseMilStd2525CSidc`
+instead, which returns the same `name` and `properties` (see
+[MIL-STD-2525C codes](/guide/tactical-graphic-object#mil-std-2525c-codes)). APP-6(A) and (B) codes
+are read by the Exchange add-on.
 
 ## Edit controls
 

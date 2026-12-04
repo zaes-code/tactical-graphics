@@ -1,7 +1,7 @@
 {
   "name": "@zaes/tactical-graphics",
   "version": "4.11.0",
-  "description": "MIL-STD-2525E, FM 1-02.2 and APP-06 tactical graphics as plain GeoJSON, with their entity codes. Renders axis-of-advance arrows, phase lines, mission tasks and range fans for OpenLayers, MapLibre or any GeoJSON consumer.",
+  "description": "FM 1-02.2 / APP-06 tactical graphics as plain GeoJSON, with their MIL-STD-2525 entity codes. Renders axis-of-advance arrows, phase lines, mission tasks and range fans for OpenLayers, MapLibre or any GeoJSON consumer.",
   "keywords": [
     "mil-std-2525",
     "mil-std-2525e",
@@ -82,7 +82,8 @@
     "dist",
     "README.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "publishConfig": {
     "access": "public"

@@ -136,6 +136,41 @@ try {
 const STANDARDS = argOf('--standards', null);
 if (STANDARDS) lib.configureTacticalGraphics({standards: STANDARDS.split(',').map(s => s.trim())});
 
+/**
+ * The two hostile looks a host can choose besides the default: text amplifiers in the hostile
+ * color (`labelUsesHostilityColor`), and red line work with no `ENY` (`enemyLabels: false`).
+ * Each is a reference render of its own, so all three looks are signed off.
+ */
+if (argv.includes('--label-hostility')) lib.configureTacticalGraphics({labelUsesHostilityColor: true});
+if (argv.includes('--no-eny')) lib.configureTacticalGraphics({enemyLabels: false});
+
+/**
+ * **The reference renders show everything.** They are compared with a plate, so no amplifier is
+ * given up to stop two labels touching, and a line is drawn long enough that its labels sit at both
+ * ends, as the plate draws them, rather than merged at its middle the way a line too short on
+ * screen draws them. @see LINE_STRETCH, AMPLIFIER_FALLBACKS
+ */
+const REFERENCE = argv.includes('--reference');
+
+/**
+ * `--options`: for each graphic with a selector, one sheet with a render per value of it, captioned.
+ * The catalog draws one value of each (@see AMPLIFIERS), so a route's other traffic arrows, a
+ * minefield's other mines and an area's other echelons had no picture to sign off. Graphics with no
+ * selector get no sheet.
+ */
+const OPTIONS = argv.includes('--options');
+
+/**
+ * `--set field=value`, repeatable: one amplifier set to a value of its own, which is how the
+ * reference renders draw each option of a selector (a route's direction, a mine type, an echelon).
+ */
+const SET = {};
+argv.forEach((a, i) => {
+    if (a !== '--set' || !argv[i + 1]) return;
+    const at = argv[i + 1].indexOf('=');
+    if (at > 0) SET[argv[i + 1].slice(0, at)] = argv[i + 1].slice(at + 1);
+});
+
 const {
     TacticalGraphicName,
     listTacticalGraphicNames,
@@ -773,6 +808,7 @@ function amplifiersFor(name, drop) {
     }
     if (isRectangular && isRectangular(name)) amp.width = RECTANGLE_WIDTH_M;
     if (name === TacticalGraphicName.FordEasy || name === TacticalGraphicName.FordDifficult) amp.width = FORD_WIDTH_M;
+    Object.assign(amp, SET);
     return amp;
 }
 
@@ -1255,7 +1291,16 @@ const THUMBNAIL_ZOOM_STEPS = [1, 1.3, 1.7, 2.2, 2.9, 3.6, 4.5];
  */
 const ZOOM_PROGRESS = 0.95;
 
+/**
+ * How much wider than the tile a reference line may be drawn. A line's end labels are a fixed
+ * number of screen pixels, so on a tile-wide run they meet and the paint merges them into one at
+ * the middle (@see endLabelsCollide); a wider canvas is a longer run at the same text size. The
+ * first width that prints as many labels as the widest is kept.
+ */
+const LINE_STRETCH = [1, 1.6, 2.4, 3.2, 4.5];
+
 function buildSvg(name) {
+    if (REFERENCE) return buildReference(name);
     const zoomable = (baseGeometryFor ? baseGeometryFor(name) : 'LineString') !== 'Point';
     // The whole ladder is walked rather than stopped at the first setback: the overlap
     // is NOT monotonic in the canvas. A label anchored to the zoom grows as the canvas
@@ -1281,8 +1326,31 @@ function buildSvg(name) {
     return best;
 }
 
-function buildAt(name, zoom, drop) {
-    const TILE_W = Math.round(BASE_TILE_W * zoom);
+/**
+ * A reference render: every amplifier kept, the zoom ladder walked for overlap as the catalog
+ * does, and a line stretched until no more of its labels appear. @see REFERENCE
+ */
+function buildReference(name) {
+    const zoomable = (baseGeometryFor ? baseGeometryFor(name) : 'LineString') !== 'Point';
+    const from = MIN_ZOOM[name] ?? (isCorridor(name) ? CORRIDOR_MIN_ZOOM : 1);
+    const stretches = kindOf(name) === 'line' ? LINE_STRETCH : [1];
+    let best = null;
+    for (const stretch of stretches) {
+        let pick = null;
+        for (const k of zoomable ? ZOOM_STEPS.filter(step => step >= from) : [from]) {
+            const attempt = buildAt(name, k, [], stretch);
+            if (!attempt) continue;
+            const cost = attempt.overlap + (attempt.inset > 0 ? 1 : 0);
+            if (!pick || cost < pick.cost * ZOOM_PROGRESS) pick = Object.assign({cost}, attempt);
+            if (cost === 0) break;
+        }
+        if (pick && (!best || pick.texts > best.texts)) best = pick;
+    }
+    return best;
+}
+
+function buildAt(name, zoom, drop, stretch = 1) {
+    const TILE_W = Math.round(BASE_TILE_W * zoom * stretch);
     const TILE_H = Math.round(BASE_TILE_H * zoom);
     const PAD = BASE_PAD * zoom;
     // Pass 1 — learn the metre extent at a guessed resolution.
@@ -1348,7 +1416,7 @@ function buildAt(name, zoom, drop) {
         body.join('') +
         wrapClose +
         `</svg>\n`;
-    return {svg, overlap: textOverlap(textBoxes), inset};
+    return {svg, overlap: textOverlap(textBoxes), inset, texts: textBoxes.length};
 }
 
 /**
@@ -1379,6 +1447,76 @@ function backdropFor(name, width, height) {
 if (!CHECK) fs.mkdirSync(OUT, {recursive: true});
 
 const names = listTacticalGraphicNames().filter(n => !ONLY || n === ONLY);
+
+/**
+ * The selectors an option sheet runs through: the field-set key that admits each, the amplifier
+ * it sets, and its values. `Unspecified` is left out where it draws nothing.
+ */
+const SELECTORS = [
+    {field: 'direction', amplifier: 'direction', title: 'Direction', values: Object.values(lib.RouteDirection)},
+    {field: 'mineType', amplifier: 'mineType', title: 'Mine type', values: Object.values(lib.TacticalGraphicMineType)},
+    {field: 'mobility', amplifier: 'mobility', title: 'Mobility', values: Object.values(lib.TacticalGraphicMobility).filter(v => v !== 'Unspecified')},
+    {field: 'terrain', amplifier: 'terrain', title: 'Terrain', values: Object.values(lib.TacticalGraphicTerrain).filter(v => v !== 'Unspecified')},
+    {field: 'echelon', amplifier: 'echelon', title: 'Echelon', values: Object.values(lib.TacticalGraphicEchelon)},
+];
+const OPTION_CAPTION_PX = 30;
+const OPTION_GAP_PX = 14;
+
+/** One graphic's option sheet: a render per value of each of its selectors, stacked and captioned. */
+function optionSheet(name) {
+    const fields = getGraphicFields ? getGraphicFields(name) : {};
+    const tiles = [];
+    for (const s of SELECTORS.filter(sel => fields[sel.field])) {
+        for (const value of s.values) {
+            for (const k of Object.keys(SET)) delete SET[k];
+            SET[s.amplifier] = value;
+            const built = buildSvg(name);
+            if (!built) continue;
+            const [, w, hgt] = built.svg.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number);
+            tiles.push({caption: `${s.title}: ${value}`, svg: built.svg, w, h: hgt});
+        }
+    }
+    for (const k of Object.keys(SET)) delete SET[k];
+    if (!tiles.length) return null;
+    // Wide enough for the longest caption too ("Mobility: Tracked and Wheeled Combination").
+    const width = Math.ceil(Math.max(...tiles.map(t => t.w), ...tiles.map(t => t.caption.length * 10 + 24)));
+    let y = 0;
+    const parts = [];
+    // Pattern ids restart at every render, so tiles sharing a document would point at each
+    // other's hatching. Each tile's ids get a prefix of their own.
+    tiles.forEach((t, i) => (t.svg = t.svg.replace(/\bhatch(\d+)/g, `o${i}hatch$1`)));
+    for (const t of tiles) {
+        parts.push(
+            `<text x="${n2(width / 2)}" y="${n2(y + OPTION_CAPTION_PX - 9)}" text-anchor="middle" font-family="sans-serif" font-size="17" font-weight="600" fill="#344054">${esc(t.caption)}</text>`,
+        );
+        y += OPTION_CAPTION_PX;
+        // The tile's own <svg>, placed and centered: nested viewports keep its coordinates as they were.
+        parts.push(t.svg.trim().replace('<svg ', `<svg x="${n2((width - t.w) / 2)}" y="${n2(y)}" `));
+        y += t.h + OPTION_GAP_PX;
+    }
+    const height = y - OPTION_GAP_PX;
+    const title = `${getDisplayName ? getDisplayName(name) : name}: every option`;
+    return (
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${esc(title)}">` +
+        `<title>${esc(title)}</title><rect width="${width}" height="${height}" fill="#ffffff"/>` +
+        parts.join('') +
+        `</svg>\n`
+    );
+}
+
+if (OPTIONS) {
+    let written = 0;
+    for (const name of names) {
+        if (!isPaintable(name)) continue;
+        const sheet = optionSheet(name);
+        if (!sheet) continue;
+        if (!CHECK) fs.writeFileSync(path.join(OUT, `${name}.svg`), sheet, 'utf8');
+        written++;
+    }
+    console.log(`option sheets: ${written}`);
+    process.exit(0);
+}
+
 const manifest = [];
 const skipped = [];
 /** Graphics whose labels still touch at the widest canvas the ladder offers. */

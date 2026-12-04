@@ -120,6 +120,8 @@ export {
     parseGraphicSidc,
 } from './core/sidc';
 export type {ParsedGraphicSidc, SidcContext, SidcGraphicProperties, SidcOptions, SidcProperties, SidcStandard} from './core/sidc';
+export {MIL_STD_2525C_CODES, buildMilStd2525CSidc, isMilStd2525CSidc, parseMilStd2525CSidc} from './core/sidc2525c';
+export type {MilStd2525CGraphicProperties, MilStd2525CSidcOptions, MilStd2525CSidcProperties, ParsedMilStd2525CSidc} from './core/sidc2525c';
 export {
     DoctrinalIssueKind,
     getDoctrinalRequirements,

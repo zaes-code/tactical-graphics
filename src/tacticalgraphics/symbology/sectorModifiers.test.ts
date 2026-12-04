@@ -170,7 +170,7 @@ describe('Table 8-25 — the terrain modifiers', () => {
             terrain: TacticalGraphicTerrain.ground,
         })[0];
         expect(brown.fill!.pattern!.color).not.toBe(plain.fill!.pattern!.color);
-        expect(brown.fill!.pattern!.color).toContain('139'); // #8B5A2B, thinned to rgba
+        expect(brown.fill!.pattern!.color).toBe('#8B5A2B');
         expect(brown.stroke!.color).toBe(plain.stroke!.color);
     });
 
