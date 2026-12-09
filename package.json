@@ -149,7 +149,7 @@
     "@turf/line-offset": "^7.4.0",
     "@turf/line-slice-along": "^7.4.0",
     "@turf/meta": "^7.4.0",
-    "@turf/midpoint": "^7.4.0",
+    "@turf/midpoint": "^7.5.1",
     "@turf/point-on-feature": "^7.4.0",
     "@turf/point-to-line-distance": "^7.4.0",
     "@turf/transform-rotate": "^7.4.0",
