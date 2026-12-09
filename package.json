@@ -144,7 +144,7 @@
     "@turf/distance": "^7.4.0",
     "@turf/helpers": "^7.4.0",
     "@turf/invariant": "^7.4.0",
-    "@turf/length": "^7.4.0",
+    "@turf/length": "^7.5.1",
     "@turf/line-arc": "^7.4.0",
     "@turf/line-offset": "^7.4.0",
     "@turf/line-slice-along": "^7.4.0",
