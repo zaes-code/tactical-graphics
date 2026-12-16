@@ -22,7 +22,7 @@ import {
     ANTI_TANK_TOOTH_PX,
 } from '../graphics/AntiTankDitch';
 import {DEFAULT_WIRE_STYLE, WIRE_MARK_PX, WIRE_STYLES} from '../graphics/WireObstacle';
-import {castellatedPath, centerSegmentIndex, centredRun, crenellatedPath, decorationScale, FORTIFIED_CRENEL_PX, FORTIFIED_HEIGHT_PX, FORTIFIED_MERLON_PX, FORTIFIED_MIN_PX, obstacleToothSize, offsetBelow, parallelPath, pathLength, splitAtCorners, uprightRotation, walkPath} from './decorations';
+import {castellatedPath, centerSegmentIndex, centredRunNear, crenellatedPath, decorationScale, FORTIFIED_CRENEL_PX, FORTIFIED_HEIGHT_PX, FORTIFIED_MERLON_PX, FORTIFIED_MIN_PX, itemsNear, obstacleToothSize, offsetBelow, parallelPath, pathLength, splitAtCorners, uprightRotation, walkPath} from './decorations';
 import {amplifierDash, getFullLabel, lineColorOf, scaleOf, labelColorOf} from './paintFunctions';
 import {labelGapPx} from './labelFit';
 import {getFullSizeDecorations} from '../core/config';
@@ -101,11 +101,11 @@ export function wireObstaclePaint(name: TacticalGraphicName): ObstaclePaint {
          * corners: a mark placed there is built on one segment's frame while sitting on the
          * join between two, so it belongs to neither. Both are what the obstacle teeth and
          * the fortified merlons fixed in September, and this is the same layout.
-         * @see splitAtCorners, centredRun
+         * @see splitAtCorners, centredRunNear
          */
         for (const run of splitAtCorners(path)) {
-        const runLength = pathLength(run);
-        for (const from of centredRun(runLength, groupLength, style.gap * width)) {
+        // Only the marks near the view. @see PaintContext.decorationBounds
+        for (const from of centredRunNear(run, groupLength, style.gap * width, Math.max(width, height), context.decorationBounds)) {
             for (let i = 0; i < style.perGroup; i++) {
                 const d = from + width / 2 + i * step;
                 const at = walkPath(run, d);
@@ -227,7 +227,8 @@ export function antiTankDitchPaint(name: TacticalGraphicName): ObstaclePaint {
             return [p.point[0] - ty * off * sign, p.point[1] + tx * off * sign];
         };
 
-        for (let i = 0; i < teeth; i++) {
+        // Only the teeth near the view; the route itself is drawn whole. @see PaintContext.decorationBounds
+        for (const i of itemsNear(path, {first: lead, pitch, length: pitch, count: teeth}, Math.max(depth, width), context.decorationBounds)) {
             const start = lead + i * pitch;
             const a = at(start, 0);
             const b = at(start + width, 0);

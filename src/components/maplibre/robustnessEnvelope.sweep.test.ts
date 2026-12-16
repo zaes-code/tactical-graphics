@@ -41,30 +41,7 @@ const EARTH_M_PER_DEG = 111_320;
  * the envelope is still checked, and printed on every run so they cannot be forgotten. Remove an
  * entry when its fix lands; the sweep then covers it again.
  */
-const KNOWN_FAILURES: {names: readonly string[]; sizeAtLeast: number; resolutionAtMost: number; reason: string}[] = [
-    {
-        names: [
-            'WireUnspecified',
-            'WireSingleFence',
-            'WireDoubleFence',
-            'WireDoubleApronFence',
-            'WireLowWireFence',
-            'WireHighWireFence',
-            'WireSingleConcertina',
-            'WireDoubleStrandConcertina',
-            'WireTripleStrandConcertina',
-            'AntiTankDitchUnderConstruction',
-            'AntiTankDitchCompleted',
-            'AntiTankDitchReinforcedWithMines',
-            'MinedAreaFenced',
-            'Mineline',
-            'MinefieldStaticDepiction',
-        ],
-        sizeAtLeast: 500_000,
-        resolutionAtMost: 0.02,
-        reason: 'decorations (wire, ditch teeth, mine glyphs) are laid along the whole outline, not the view: 100k-1.4M points at 50 km, 7-20 s and gigabytes per paint at 500 km, out of memory across the family',
-    },
-];
+const KNOWN_FAILURES: {names: readonly string[]; sizeAtLeast: number; resolutionAtMost: number; reason: string}[] = [];
 const knownFailure = (name: string, size: number, resolution: number) =>
     KNOWN_FAILURES.find(k => k.names.includes(name) && size >= k.sizeAtLeast && resolution <= k.resolutionAtMost);
 

@@ -300,6 +300,17 @@ export interface TacticalGraphicsConfigOptions {
      */
     minLabelSize?: number;
 
+    /**
+     * Draw arrows from the rear to the arrowhead: the tail is clicked before the head. Default `false`, which is the order MIL-STD-2525E and APP-06 number the
+     * points in, arrowhead first.
+     *
+     * It changes only what the clicks mean. The points are stored, saved and exported in the
+     * standard's order either way, so a graphic drawn with it on is the same graphic. It covers
+     * every graphic whose point 1 is an arrowhead with a tail: `drawsArrowheadLast(name)` says
+     * whether a graphic follows it. A draw already started keeps the order it started with.
+     */
+    drawArrowheadLast?: boolean;
+
     // ── Editor chrome ────────────────────────────────────────────────────────
     // Not part of any symbol: these color the affordances a renderer draws so an operator
     // can edit a graphic. They say "you can drag this", and that meaning must not shift
@@ -345,6 +356,7 @@ export class TacticalGraphicsConfig implements TacticalGraphicsConfigOptions {
     readonly autoPlaceLabels?: boolean;
     readonly fullSizeDecorations?: boolean;
     readonly minLabelSize?: number;
+    readonly drawArrowheadLast?: boolean;
     readonly handleColor?: string;
     readonly inertHandleColor?: string;
     readonly drawMarkerColor?: string;
@@ -370,6 +382,7 @@ export class TacticalGraphicsConfig implements TacticalGraphicsConfigOptions {
         if (options.autoPlaceLabels !== undefined) this.autoPlaceLabels = options.autoPlaceLabels;
         if (options.fullSizeDecorations !== undefined) this.fullSizeDecorations = options.fullSizeDecorations;
         if (options.minLabelSize !== undefined) this.minLabelSize = Math.min(MAX_LABEL_SIZE, Math.max(MIN_LEGIBLE_TEXT_PX, options.minLabelSize));
+        if (options.drawArrowheadLast !== undefined) this.drawArrowheadLast = options.drawArrowheadLast;
         if (options.handleColor !== undefined) this.handleColor = options.handleColor;
         if (options.inertHandleColor !== undefined) this.inertHandleColor = options.inertHandleColor;
         if (options.drawMarkerColor !== undefined) this.drawMarkerColor = options.drawMarkerColor;
@@ -407,6 +420,7 @@ export class TacticalGraphicsConfig implements TacticalGraphicsConfigOptions {
             autoPlaceLabels: overrides.autoPlaceLabels ?? this.autoPlaceLabels,
             fullSizeDecorations: overrides.fullSizeDecorations ?? this.fullSizeDecorations,
             minLabelSize: overrides.minLabelSize ?? this.minLabelSize,
+            drawArrowheadLast: overrides.drawArrowheadLast ?? this.drawArrowheadLast,
             handleColor: overrides.handleColor ?? this.handleColor,
             inertHandleColor: overrides.inertHandleColor ?? this.inertHandleColor,
             drawMarkerColor: overrides.drawMarkerColor ?? this.drawMarkerColor,
@@ -512,6 +526,11 @@ export function getStandards(): readonly SymbologyStandard[] {
 /** Whether labels move to stay on screen and clear of each other. @see TacticalGraphicsConfigOptions.autoPlaceLabels */
 export function getAutoPlaceLabels(): boolean {
     return _config.autoPlaceLabels ?? false;
+}
+
+/** Whether arrows are drawn from the rear to the arrowhead. @see TacticalGraphicsConfigOptions.drawArrowheadLast */
+export function getDrawArrowheadLast(): boolean {
+    return _config.drawArrowheadLast ?? false;
 }
 
 /**

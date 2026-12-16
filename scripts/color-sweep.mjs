@@ -136,7 +136,7 @@ function doctrinalColors(name) {
         // rectangle so a pale fill reads at thumbnail size; it is the sheet, not the symbol,
         // and it made 240900 look as though both engines were missing a doctrinal color.
         // Matched as a rect filling the whole viewBox rather than by its color.
-        .replace(new RegExp(`<rect[^>]*width="${size ? size[1] : '\d+'}"[^>]*height="${size ? size[2] : '\d+'}"[^>]*\/>`, 'g'), '');
+        .replace(new RegExp(`<rect[^>]*width="${size ? size[1] : '\\d+'}"[^>]*height="${size ? size[2] : '\\d+'}"[^>]*\/>`, 'g'), '');
     const found = [...painted.matchAll(/(?:stroke|fill)="([^"]+)"/g)].map(m => canonical(m[1]));
     return [...new Set(found)].filter(color => !NOT_DOCTRINAL.has(color) && !color.startsWith('url('));
 }

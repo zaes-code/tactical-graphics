@@ -117,22 +117,34 @@ export function textAlongPath(
 
     // Left to right on screen: the run is read from whichever end lies further west.
     const forward = readsAlongPath(pointAt(w, start), pointAt(w, end));
+    // Each letter's place and turn with the run read from `fromStart`'s end of the path.
+    const lay = (fromStart: boolean) => {
+        let offset = 0;
+        return chars.map((_, i) => {
+            const width = widthsAt1[i] * scale;
+            const middle = fromStart ? start + offset + width / 2 : end - offset - width / 2;
+            offset += width;
+            // Turned to the chord the glyph spans rather than to one segment, so a glyph sitting on
+            // a vertex of the rounded path takes the curve's direction there.
+            const a = pointAt(w, middle - width / 2);
+            const b = pointAt(w, middle + width / 2);
+            const [dx, dy] = fromStart ? [b[0] - a[0], b[1] - a[1]] : [a[0] - b[0], a[1] - b[1]];
+            return {at: pointAt(w, middle), rotation: -Math.atan2(dy, dx)};
+        });
+    };
+    const read = lay(forward);
+    // The run read the other way round, for a renderer whose view can turn it upside down.
+    // @see TextSpec.reversed
+    const other = lay(!forward);
+    const [runFrom, runTo] = forward ? [pointAt(w, start), pointAt(w, end)] : [pointAt(w, end), pointAt(w, start)];
+    const run = -Math.atan2(runTo[1] - runFrom[1], runTo[0] - runFrom[0]);
     const halos: Paint[] = [];
     const glyphs: Paint[] = [];
-    let offset = 0;
     for (let i = 0; i < chars.length; i++) {
-        const width = widthsAt1[i] * scale;
-        const middle = forward ? start + offset + width / 2 : end - offset - width / 2;
-        offset += width;
         if (!chars[i].trim()) continue;
-
-        // Turned to the chord the glyph spans rather than to one segment, so a glyph sitting on
-        // a vertex of the rounded path takes the curve's direction there.
-        const a = pointAt(w, middle - width / 2);
-        const b = pointAt(w, middle + width / 2);
-        const [dx, dy] = forward ? [b[0] - a[0], b[1] - a[1]] : [a[0] - b[0], a[1] - b[1]];
-        const glyph: TextSpec = {...spec, text: chars[i], scale, rotation: -Math.atan2(dy, dx), align: 'center', baseline: 'middle', glyph: true};
-        const geometry = {type: 'Point' as const, coordinates: pointAt(w, middle)};
+        const reversed = {at: other[i].at, rotation: other[i].rotation, run};
+        const glyph: TextSpec = {...spec, text: chars[i], scale, rotation: read[i].rotation, align: 'center', baseline: 'middle', glyph: true, reversed};
+        const geometry = {type: 'Point' as const, coordinates: read[i].at};
         // A transparent fill, not the halo's color: MapLibre sorts overlapping symbols by their
         // place on screen, so a halo glyph can be drawn after a letter, and a filled one hides it.
         if (spec.halo) halos.push({geometry, text: {...glyph, fill: 'rgba(0,0,0,0)'}});

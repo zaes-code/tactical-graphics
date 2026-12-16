@@ -59,7 +59,8 @@ describe('every enum value a host can store', () => {
     it.each(exportedEnums().filter(([n]) => !NOT_OPERATOR_FACING.has(n)))('%s reads as the words an operator sees', (_name, members) => {
         for (const value of Object.values(members)) {
             // Every word starts capitalised. Nothing lower case, nothing UPPER_SNAKE.
-            expect(value).toMatch(/^[A-Z][A-Za-z]*([ /\-][A-Za-z(][A-Za-z)\-]*)*$/);
+            // A hyphen only ever separates two words, so each value has one reading (no backtracking).
+            expect(value).toMatch(/^[A-Z][A-Za-z]*([ /-][A-Za-z(][A-Za-z)]*)*$/);
             expect(value).not.toMatch(/_/);
         }
     });

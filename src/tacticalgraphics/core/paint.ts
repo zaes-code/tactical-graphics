@@ -248,6 +248,20 @@ export interface TextSpec {
      * not repaint as the view zooms has to size them with the map, or they drift apart.
      */
     glyph?: boolean;
+    /**
+     * Where a letter of a run along a curve goes when the run is read the other way round.
+     * @see textAlongPath
+     *
+     * A run's letters cannot each flip on their own (see `glyph`), so a view turned past a quarter
+     * turn reads the run upside down. A renderer that keeps text readable tests `run`, the
+     * direction the run reads in as laid out (radians, measured the way `rotation` is), with the
+     * same rule it uses for a straight label. Where that label would flip, it draws every letter
+     * of the run at `at`, turned to `rotation`, in place of where the paint put it; the run then
+     * reads the right way up and in order, along the same stretch of line. `run` is the same for
+     * every letter of one run, so they all switch together. A renderer that never turns text
+     * ignores it.
+     */
+    reversed?: {at: ProjectedPosition; rotation: number; run: number};
 }
 
 /** A dot mark — handles, the draw marker, the inert center. Radius is screen pixels. */

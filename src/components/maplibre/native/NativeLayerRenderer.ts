@@ -30,6 +30,8 @@ import {
     rebuildPaintedGraphic,
     smoothingKindOf,
     paintWithClearance,
+    decorationBoundsFor,
+    isNearView,
 } from '@zaes/tactical-graphics';
 import type {PaintContext, ProjectedBounds, ProjectedPosition} from '@zaes/tactical-graphics';
 import {resolutionOf, toLonLat, toMercator} from '../projection';
@@ -58,7 +60,7 @@ import {
     HATCH_PIXEL_RATIO,
     hatchGrowth,
     renderHatchImage,
-    symbolLayer, turnedLabelFlips, turnedSymbolLayer, turnedSymbolLayout, MEASURE_LABEL_PX, type FontStack} from './paintToLayers';
+    symbolLayer, layoutPitch, perspectiveCorrection, screenLean, turnedLabelFlips, turnedSymbolLayer, turnedSymbolLayout, MEASURE_LABEL_PX, type FontStack} from './paintToLayers';
 
 /**
  * # Path B — realize the geometry, then let MapLibre draw it
@@ -363,11 +365,12 @@ export class NativeLayerRenderer {
      */
     private readonly onMoveEnd = () => this.scheduleRealize();
 
-    /** The turned labels' rotations, as last uploaded. @see applyTurnedLayout */
+    /** The turned labels' rotations, as last uploaded; a run's own direction for a letter of a run along a curve. @see applyTurnedLayout */
     private turnedRotations: number[] = [];
-    /** Which of them flip at the bearing their layout was last set for. */
+    /** Which of them flip at the bearing their layout was last set for, and on a tilted map the camera it was set for. */
     private flipSignature = '';
     private readonly onRotate = () => this.applyTurnedLayout(false);
+    private readonly onPitch = () => this.applyTurnedLayout(false);
 
     private measureCanvas: CanvasRenderingContext2D | null = null;
 
@@ -387,6 +390,7 @@ export class NativeLayerRenderer {
         map.on('zoomend', this.onZoomEnd);
         map.on('moveend', this.onMoveEnd);
         map.on('rotate', this.onRotate);
+        map.on('pitch', this.onPitch);
         // Sources are realized on zoom, so without this a provider registered after
         // the map settled would not appear until something unrelated moved it. The
         // revision check inside `realizeCenterSymbols` then throws the stale rasters
@@ -444,7 +448,7 @@ export class NativeLayerRenderer {
         this.map.addLayer(fillLayer('tg-fill', SOURCE_PREFIX + 'fills'));
         this.map.addLayer(circleLayer('tg-circle', SOURCE_PREFIX + 'circles'));
         this.map.addLayer(symbolLayer('tg-symbol', SOURCE_PREFIX + 'symbols', this.fontStack));
-        this.map.addLayer(turnedSymbolLayer(TURNED_SYMBOL_LAYER_ID, SOURCE_PREFIX + 'symbols', this.fontStack, this.map.getBearing()));
+        this.map.addLayer(turnedSymbolLayer(TURNED_SYMBOL_LAYER_ID, SOURCE_PREFIX + 'symbols', this.fontStack, this.map.getBearing(), layoutPitch(this.pitch())));
         this.map.addLayer(iconLayer(SYMBOL_ICON_LAYER_ID, SOURCE_PREFIX + 'icons'));
         this.layerIds.push('tg-fill-pattern', 'tg-fill', 'tg-circle', 'tg-symbol', TURNED_SYMBOL_LAYER_ID, SYMBOL_ICON_LAYER_ID);
 
@@ -590,9 +594,7 @@ export class NativeLayerRenderer {
         const resolution = resolutionOf(this.map);
         // Rebuilt on `moveend` as well as on zoom, so a label moved onto the view follows a pan.
         const view = this.viewBounds();
-        // Decorations reach one view past each edge, as far as `visibleGraphics` keeps graphics,
-        // so a pan shows teeth already there until `moveend` repaints. @see PaintContext.decorationBounds
-        const context: PaintContext = {resolution, measureText: this.measureText, view, decorationBounds: paddedByView(view)};
+        const context: PaintContext = {resolution, measureText: this.measureText, view};
 
         // Bucketed per graphic rather than in one pass, so each feature can be stamped
         // with the graphic it came from — which is what makes a rendered mark
@@ -604,7 +606,9 @@ export class NativeLayerRenderer {
         const perGraphic = paintWithClearance(
             visible.map(graphic => ({id: graphic.id, feature: graphic.graphic, item: graphic})),
             context,
-            paintTacticalGraphic,
+            // Decorations reach one view past each edge, as far as `visibleGraphics` keeps graphics,
+            // so a pan shows teeth already there until `moveend` repaints. @see decorationBoundsFor
+            (graphic, own) => paintTacticalGraphic(graphic, {...own, decorationBounds: decorationBoundsFor(graphic.graphic.bounds, view)}),
         );
         const bucketedAt = performance.now();
         const buckets = emptyBuckets(hatchGrowth(this.map.getZoom()));
@@ -626,8 +630,9 @@ export class NativeLayerRenderer {
 
         this.setData('fills', buckets.fills);
         this.setData('circles', buckets.circles);
+        this.stampPerspective(buckets.symbols);
         this.setData('symbols', buckets.symbols);
-        this.turnedRotations = buckets.symbols.filter(f => f.properties?.turned).map(f => f.properties!.rotate as number);
+        this.turnedRotations = buckets.symbols.filter(f => f.properties?.turned).map(f => (f.properties!.run ?? f.properties!.rotate) as number);
         this.applyTurnedLayout(true);
 
         // A dash pattern cannot be data-driven, so each distinct one needs its own
@@ -727,21 +732,10 @@ export class NativeLayerRenderer {
      */
     private visibleGraphics(): MapLibreTacticalGraphic[] {
         const view = this.viewBounds();
-        const padX = view.maxX - view.minX;
-        const padY = view.maxY - view.minY;
-        const minX = view.minX - padX;
-        const maxX = view.maxX + padX;
-        const minY = view.minY - padY;
-        const maxY = view.maxY + padY;
-
         // The draw preview rides along: it is under the cursor by construction, and it
         // is the one graphic the operator is actively looking at. @see setPreview
         const candidates = this.preview ? this.graphics.concat(this.preview) : this.graphics;
-        return candidates.filter(graphic => {
-            const box = graphic.graphic.bounds;
-            if (!box) return true;
-            return box.maxX >= minX && box.minX <= maxX && box.maxY >= minY && box.minY <= maxY;
-        });
+        return candidates.filter(graphic => isNearView(graphic.graphic.bounds, view));
     }
 
     /** The map's visible area in projected meters, unpadded. @see PaintContext.view */
@@ -1199,20 +1193,82 @@ export class NativeLayerRenderer {
     }
 
     /**
-     * Sets the turned labels' layout for the current bearing: which of them are turned the
-     * other half turn to stay readable. A turn fires this every frame, and the layout is only
-     * set when the answer changes for at least one label, since setting it lays the text out
-     * again. After an upload it is always set, because the new labels were never asked.
-     * @see turnedSymbolLayout
+     * Sets the turned labels' layout for the current camera: which of them are turned the
+     * other half turn to stay readable, and on a tilted map the angle that lays each along its
+     * line as the tilt foreshortens it. A turn or a tilt fires this every frame, and the layout
+     * is only set when the answer changes, since setting it lays the text out again: on a flat
+     * map when a label flips, on a tilted one when the turn or the tilt moves half a degree.
+     * After an upload it is always set, because the new labels were never asked.
+     * @see turnedSymbolLayout, tiltedTextRotate
      */
     private applyTurnedLayout(always: boolean): void {
-        const bearing = this.map.getBearing();
-        const signature = this.turnedRotations.map(r => (turnedLabelFlips(r, bearing) ? '1' : '0')).join('');
+        const pitch = layoutPitch(this.pitch());
+        // Flat, the turn matters only through the flips; tilted, every label's angle follows it.
+        const bearing = pitch === 0 ? this.map.getBearing() : Math.round(this.map.getBearing() * 2) / 2;
+        const flips = this.turnedRotations.map(r => (turnedLabelFlips(r, bearing) ? '1' : '0')).join('');
+        const signature = pitch === 0 ? flips : `${flips}|${pitch}|${bearing}`;
         if (!always && signature === this.flipSignature) return;
         this.flipSignature = signature;
-        for (const [name, value] of Object.entries(turnedSymbolLayout(bearing))) {
+        for (const [name, value] of Object.entries(turnedSymbolLayout(bearing, pitch))) {
             this.map.setLayoutProperty(TURNED_SYMBOL_LAYER_ID, name as Parameters<MapLibreMap['setLayoutProperty']>[1], value as Parameters<MapLibreMap['setLayoutProperty']>[2]);
         }
+    }
+
+    /**
+     * On a tilted map, stamps each turned label with what perspective adds to its angle where it
+     * stands, for the layout to add, and how far its line leans on screen, for which way it reads.
+     * Labels are uploaded again when the camera settles, so this is exact at every stop. The
+     * letters of a run along a curve share the run's lean, so the run still flips as one.
+     * @see perspectiveCorrection, screenLean
+     */
+    private stampPerspective(symbols: Feature[]): void {
+        const pitch = layoutPitch(this.pitch());
+        if (pitch === 0) return;
+        // The camera the layout is set for. @see applyTurnedLayout
+        const bearing = Math.round(this.map.getBearing() * 2) / 2;
+        const step = 1e-4;
+        // Along a line at `angle` on a north-up Mercator map, which is what `rotate` measures from.
+        const toward = (lon: number, lat: number, angle: number) => {
+            const radians = (angle * Math.PI) / 180;
+            return this.map.project([lon + Math.cos(radians) * step, lat - Math.sin(radians) * step * Math.cos((lat * Math.PI) / 180)]);
+        };
+        // The letters of one run sit together in upload order, both sides of each.
+        let run: {key: string; leans: number[]; letters: Array<Record<string, unknown>>} | undefined;
+        const closeRun = () => {
+            if (!run) return;
+            // A mean direction, for leans either side of a half turn.
+            const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+            const lean = (Math.atan2(sum(run.leans.map(l => Math.sin((l * Math.PI) / 180))), sum(run.leans.map(l => Math.cos((l * Math.PI) / 180)))) * 180) / Math.PI;
+            run.letters.forEach(letter => (letter.lean = Number.isFinite(lean) ? lean : 0));
+            run = undefined;
+        };
+        for (const symbol of symbols) {
+            const properties = symbol.properties;
+            if (!properties?.turned || symbol.geometry.type !== 'Point') continue;
+            const [lon, lat] = symbol.geometry.coordinates;
+            const rotate = properties.rotate as number;
+            const anchor = this.map.project([lon, lat]);
+            properties.perspective = perspectiveCorrection(anchor, toward(lon, lat, rotate), this.map.project([lon + step, lat]), rotate, bearing, pitch);
+            if (!properties.glyph) {
+                closeRun();
+                properties.lean = screenLean(anchor, toward(lon, lat, rotate), rotate, bearing, pitch);
+                continue;
+            }
+            const direction = Number(properties.run ?? 0);
+            const key = `${properties[GRAPHIC_ID_PROPERTY] ?? ''}|${direction}`;
+            if (run?.key !== key) {
+                closeRun();
+                run = {key, leans: [], letters: []};
+            }
+            run.letters.push(properties);
+            if (properties.side !== 'reversed') run.leans.push(screenLean(anchor, toward(lon, lat, direction), direction, bearing, pitch));
+        }
+        closeRun();
+    }
+
+    /** The map's tilt, or none for a stand-in map that cannot tilt. */
+    private pitch(): number {
+        return typeof this.map.getPitch === 'function' ? this.map.getPitch() : 0;
     }
 
     /** The selected graphic as a one-or-zero list, for the no-handle-mode case. */
@@ -1226,6 +1282,7 @@ export class NativeLayerRenderer {
         this.map.off('zoomend', this.onZoomEnd);
         this.map.off('moveend', this.onMoveEnd);
         this.map.off('rotate', this.onRotate);
+        this.map.off('pitch', this.onPitch);
         this.unsubscribeSymbols();
     }
 }
@@ -1380,11 +1437,4 @@ function measureFeatures(
             },
         },
     ];
-}
-
-/** `view` grown by its own width and height on every side. */
-function paddedByView(view: ProjectedBounds): ProjectedBounds {
-    const padX = view.maxX - view.minX;
-    const padY = view.maxY - view.minY;
-    return {minX: view.minX - padX, minY: view.minY - padY, maxX: view.maxX + padX, maxY: view.maxY + padY};
 }

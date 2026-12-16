@@ -426,12 +426,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                 onChange={lineWidth => onChange({lineWidth})}
             />
             <ToggleSetting
-                label="Smooth Lines"
-                hint="Curve free-drawn lines, areas and arrows"
-                checked={settings.smoothLines === true}
-                onChange={smoothLines => onChange({smoothLines})}
-            />
-            <ToggleSetting
                 label="Min Label Size"
                 hint="Stop labels shrinking below a size to fit their graphic"
                 checked={settings.minLabelSize !== undefined}
@@ -447,11 +441,32 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                     onChange={minLabelSize => onChange({minLabelSize})}
                 />
             )}
+
+            <Divider/>
+            <Typography sx={sectionSx}>Drawing</Typography>
+            <ToggleSetting
+                label="Draw Arrowhead Last"
+                hint="Start arrows at the tail. Saved points keep the standard's order"
+                checked={settings.drawArrowheadLast === true}
+                onChange={drawArrowheadLast => onChange({drawArrowheadLast})}
+            />
+            <ToggleSetting
+                label="Smooth Lines"
+                hint="Curve free-drawn lines, areas and arrows"
+                checked={settings.smoothLines === true}
+                onChange={smoothLines => onChange({smoothLines})}
+            />
             <ToggleSetting
                 label="Auto-place Labels"
                 hint="Slide labels onto the screen and clear of each other"
                 checked={settings.autoPlaceLabels === true}
                 onChange={autoPlaceLabels => onChange({autoPlaceLabels})}
+            />
+            <ToggleSetting
+                label="Corridor Control Points"
+                hint="The ACP circles on air corridors; the standards draw them only as explanation"
+                checked={settings.corridorControlPoints !== false}
+                onChange={corridorControlPoints => onChange({corridorControlPoints})}
             />
 
             <Divider/>
@@ -475,12 +490,6 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                 hint="APP-06 8.1.4: the word as well as the color, for monochrome use"
                 checked={settings.enemyLabels !== false}
                 onChange={enemyLabels => onChange({enemyLabels})}
-            />
-            <ToggleSetting
-                label="Corridor Control Points"
-                hint="The ACP circles on air corridors; the standards draw them only as explanation"
-                checked={settings.corridorControlPoints !== false}
-                onChange={corridorControlPoints => onChange({corridorControlPoints})}
             />
 
             <Divider/>

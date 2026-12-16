@@ -290,8 +290,8 @@ export function isGraphicSidc(sidc: string): boolean {
  * ```
  *
  * `name` is `undefined` for a code outside the control measures (symbol set `25`) or for an
- * entity this library does not draw; the fields are read all the same. The 15-character codes
- * of MIL-STD-2525C and APP-6(A)/(B) are not read here.
+ * entity this library does not draw; the fields are read all the same. A 15-character MIL-STD-2525C
+ * code goes through `parseMilStd2525CSidc`; APP-6(A)/(B) codes are not read by this library.
  * @throws When `sidc` is not 20 or 30 hexadecimal digits.
  */
 export function parseGraphicSidc(sidc: string): ParsedGraphicSidc {

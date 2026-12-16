@@ -15,6 +15,48 @@ the npm publish dates — when a version actually became installable.
 
 ## [Unreleased]
 
+## [4.12.0] — 2026-12-16
+
+### Added
+
+- **MIL-STD-2525C codes**: `buildMilStd2525CSidc(properties, options)` writes a graphic's
+  15-character 2525C code, and `parseMilStd2525CSidc(code)` reads one back (15 characters, or the
+  10-character form with `*`, as NVG writes it; 2525B codes read the same way). Identity with the
+  exercise identities, status, echelon and country travel. `MIL_STD_2525C_CODES` is the table,
+  entity code to 2525C key, for 221 graphics; `isMilStd2525CSidc(code)` tests the shape. The table
+  is derived from Esri's joint-military-symbology-xml mapping (Apache 2.0), credited in the new
+  `NOTICE` file, which the package now ships.
+- **`drawArrowheadLast`**: a config option to draw arrows from the tail to the arrowhead. Off by
+  default, since the standards number the arrowhead first. Only the clicks change: the points are
+  stored and exported in the standard's order either way. `drawsArrowheadLast(name)` says which
+  end the next draw ends on, and `storedFromClicks` is the rule for a host's own draw tool.
+
+### Fixed
+
+- **Wire obstacles, antitank ditches, minelines, static minefields and fenced mined areas are drawn
+  only near the view.** Their marks were still laid along the whole outline, so a 200 km triple
+  strand concertina at street zoom was 362,000 points. They now stop one view past the screen, as
+  obstacle teeth already did. What is on screen does not move, and an export is unchanged.
+- **Graphics across 180 degrees.** With the view on one side of the antimeridian, MapLibre left out
+  a graphic stored on the other side, and both engines left its teeth and scallops off. New
+  `isNearView` and `decorationBoundsFor` answer for every copy of the world the view shows.
+- **OpenLayers reads only the graphics near the view when it places labels.** With
+  `autoPlaceLabels` on, every frame converted every graphic on the map, on screen or not.
+- **A label bent along its arrow reads upside down on a turned map.** A label that runs past
+  a bend is laid letter by letter, and no letter may flip on its own, so past a quarter turn of
+  the view the whole label read upside down. Each letter now also carries where it goes when the
+  label reads the other way round (`TextSpec.reversed`), and MapLibre shows that layout once the
+  label would flip, all of its letters at once. A renderer that does not turn text ignores it.
+- **Labels along lines sit on their lines on a tilted MapLibre map.** MapLibre turned that text
+  from the map's east axis as seen on screen, which is right for a level line only, so on a
+  tilted map a label on a diagonal line stood steeper than its line, up to 30 degrees at a 60
+  degree tilt (an air corridor's name, every phase line, the supply routes, the mission tasks).
+  The angle now accounts for the tilt and for the lean perspective gives a line where its label
+  stands. Which way a label reads is decided by where its line points on screen too, so a line
+  that perspective leans past the vertical no longer leaves its label upside down (up to 54
+  labels at a 60 degree tilt on a map turned east, and every letter of a label bent along an
+  arrow, which still turn together). A flat map draws as before.
+
 ## [4.11.0] — 2026-12-02
 
 ### Added
@@ -2255,7 +2297,8 @@ First public release: MIL-STD-2525E / FM 1-02.2 tactical graphics as plain GeoJS
 
 ---
 
-[Unreleased]: https://github.com/zaes-code/tactical-graphics/compare/v4.11.0...develop
+[Unreleased]: https://github.com/zaes-code/tactical-graphics/compare/v4.12.0...develop
+[4.12.0]: https://github.com/zaes-code/tactical-graphics/compare/v4.11.0...v4.12.0
 [4.11.0]: https://github.com/zaes-code/tactical-graphics/compare/v4.10.0...v4.11.0
 [4.10.0]: https://github.com/zaes-code/tactical-graphics/compare/v4.9.0...v4.10.0
 [4.9.0]: https://github.com/zaes-code/tactical-graphics/compare/v4.8.0...v4.9.0

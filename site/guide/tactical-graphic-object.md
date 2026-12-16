@@ -437,6 +437,24 @@ parseGraphicSidc('13062500001403000000').properties;
 // → {hostility: 'Hostile/Faker', identityStated: true, status: 'Present'}
 ```
 
+### MIL-STD-2525C codes
+
+Older systems still exchange MIL-STD-2525C codes: 15 characters, letters rather than digits.
+`buildMilStd2525CSidc` and `parseMilStd2525CSidc` write and read them, with identity (exercise
+identities included), status, echelon and a two-letter country. `parseMilStd2525CSidc` also takes
+the 10-character form with `*` wildcards, and reads 2525B codes the same way.
+`MIL_STD_2525C_CODES` is the table behind them, from entity code to 2525C key. It covers 221 graphics.
+Symbols newer than 2525C have no entry, so `buildMilStd2525CSidc` returns `undefined` for them.
+
+```ts
+import {buildMilStd2525CSidc, parseMilStd2525CSidc, TacticalGraphicHostility, TacticalGraphicName} from '@zaes/tactical-graphics';
+
+buildMilStd2525CSidc({name: TacticalGraphicName.PhaseLine, hostility: TacticalGraphicHostility.hostileFaker});
+// → 'GHGPGLP-------X'
+parseMilStd2525CSidc('G*G*GLP---').name;
+// → 'PhaseLine'
+```
+
 `TacticalGraphicName` is a string enum, so `TacticalGraphicName.PhaseLine` **is** `'PhaseLine'`
 at run time — which is why `listTacticalGraphicNames()` returns plain strings and why a saved
 `tacticalGraphic.name` is readable in a raw GeoJSON file. TypeScript still wants the member

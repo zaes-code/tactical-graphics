@@ -2,7 +2,7 @@
 
 ## Roadmap
 
-Keep pace with MIL-STD-2525E, FM 1-02.2 and APP-06 as they are revised. Every graphic this library tracks is
+Keep pace with FM 1-02.2, APP-06 and MIL-STD-2525 as they are revised. Every graphic this library tracks is
 complete today, so a new edition's additions are what [Upcoming graphics](/guide/graphics#upcoming-graphics)
 will list next.
 

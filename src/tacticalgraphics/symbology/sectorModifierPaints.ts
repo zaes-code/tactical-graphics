@@ -308,14 +308,18 @@ export function mobilityMarks(
     const place = ([x, y]: ProjectedPosition): ProjectedPosition => [at[0] + x * unit, at[1] + y * unit];
     const widthPx = Math.max(LINE_WIDTH(), (GLYPH_STROKE_UNITS * unit) / resolution);
     const stroke = {color, widthPx, cap: 'round' as const, join: 'round' as const};
-    const paints: Paint[] = [];
-
-    for (const run of glyph.strokes ?? []) {
-        paints.push({geometry: {type: 'LineString', coordinates: run.map(place)}, stroke});
-    }
-    for (const ring of glyph.rings ?? []) {
-        paints.push({geometry: {type: 'LineString', coordinates: ring.map(place)}, stroke});
-    }
+    /*
+     * A halo under the glyph, as the text beside it has. These areas are hatched, and a
+     * glyph drawn straight onto hatching in the same color melts into it; APP-6 asks for
+     * the fields of a hatched area to sit on "a background of suitable colour". Every
+     * halo goes down before any stroke, so one run's halo never covers another's line.
+     */
+    const halo = {...stroke, color: getLabelHaloColor(), widthPx: widthPx + 2 * HALO_WIDTH};
+    const runs = [...(glyph.strokes ?? []), ...(glyph.rings ?? [])].map(run => run.map(place));
+    const paints: Paint[] = [
+        ...runs.map(run => ({geometry: {type: 'LineString' as const, coordinates: run}, stroke: halo})),
+        ...runs.map(run => ({geometry: {type: 'LineString' as const, coordinates: run}, stroke})),
+    ];
     if (glyph.text) {
         paints.push({
             geometry: {type: 'Point', coordinates: at},
