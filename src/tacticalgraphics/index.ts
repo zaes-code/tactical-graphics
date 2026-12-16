@@ -175,6 +175,7 @@ export {
     DEFAULT_STANDARDS,
     getMinLabelSize,
     getAutoPlaceLabels,
+    getDrawArrowheadLast,
     getTacticalGraphicsConfig,
     resetTacticalGraphicsConfig,
     setDefaultLabelSize,
@@ -387,6 +388,7 @@ export {
 export type {DefaultLineOptions} from './symbology/paintFunctions';
 export {addGraphicLines, emptyLabelSpace, paintWithClearance, takeLabels, textBounds, withClearance} from './symbology/labelClearance';
 export type {ClearanceItem, LabelSpace} from './symbology/labelClearance';
+export {decorationBoundsFor, isNearView} from './symbology/nearView';
 export {CARDINAL_LABEL_AREAS, CBRN_AREAS, CBRN_TOXIC_AREAS, CORRIDOR_GRAPHICS} from './symbology/registry';
 export {
     breakRingAt,
@@ -575,7 +577,7 @@ export type {DrawnAnchorFrame} from './core/drawnAnchors';
 // panel hint needs the answer, and only one table may hold it. @see core/drawOrder
 export {endsInWidthPoint, upgradeSavedLine} from './core/savedBase';
 export type {UpgradedLine} from './core/savedBase';
-export {TIP_FIRST_GRAPHICS, TIP_FIRST_SINCE_SNAPSHOT_3, drawsTipFirst, featureInGeneratorOrder, generatorOrder, storedOrder} from './core/drawOrder';
+export {TIP_FIRST_GRAPHICS, TIP_FIRST_SINCE_SNAPSHOT_3, drawsArrowheadLast, drawsTipFirst, featureInGeneratorOrder, generatorOrder, storedFromClicks, storedOrder} from './core/drawOrder';
 // The projected-vs-ground conversion both renderers apply to a measured drag. @see core/mercator
 export {clampGeometryToMercator, clampToMercator, groundLength, latitudeFromMercatorY, MERCATOR_MAX_LATITUDE, mercatorScale, projectedLength, screenMeters} from './core/mercator';
 export {ARC_ARROW_MIN_REACH, RAIL_PREVIEW_GAP_PX, SUPPORT_BY_FIRE_PREVIEW_REACH, supportByFireAnchors, arcAndArrowAnchorsFromClicks, squareOntoBisector, anchorsForArcAndArrow, anchorsForBow, anchorsForHook, anchorsForRunAndArc, anchorsFromFrame, frameFromAnchors, hairpinAnchors, hairpinFourthPoint, HOOK_DEFAULT_LINE_RATIO, ARC_ARROW_DEFAULT_REACH, arcAndArrowFromAnchors, bowFromAnchors, hookFromAnchors, hookPose, runAndArcFromAnchors} from './core/anchors';

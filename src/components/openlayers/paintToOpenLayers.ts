@@ -1,6 +1,7 @@
 import Feature, {FeatureLike} from 'ol/Feature';
 import {Fill, Stroke, Style, Text} from 'ol/style';
 import CircleStyle from 'ol/style/Circle';
+import {intersects} from 'ol/extent';
 import {Geometry, GeometryCollection, LineString, MultiLineString, MultiPoint, MultiPolygon, Point, Polygon} from 'ol/geom';
 import RenderFeature from 'ol/render/Feature';
 import {
@@ -8,6 +9,7 @@ import {
     TacticalGraphicEchelon,
     TacticalGraphicName,
     addGraphicLines,
+    decorationBoundsFor,
     emptyLabelSpace,
     getAutoPlaceLabels,
     hatchTileSegments,
@@ -424,7 +426,7 @@ export function asStyleFunction(
         const inFrame = framed && getAutoPlaceLabels() ? framed : undefined;
         // Repeated decorations reach one view past each edge, further than OpenLayers' render
         // buffer, so whatever it draws from this frame is decorated. @see PaintContext.decorationBounds
-        const base = framed ? {...paintContext(resolution), decorationBounds: paddedByView(framed.view)} : paintContext(resolution);
+        const base = framed ? {...paintContext(resolution), decorationBounds: decorationBoundsFor(boundsOf(feature), framed.view)} : paintContext(resolution);
         const context = inFrame
             ? withClearance({...base, view: inFrame.view}, spaceOf(inFrame), paintFeature.graphicId ?? '')
             : base;
@@ -500,11 +502,31 @@ export function beginPaintFrame(
     frame = {view, resolution, graphics, labelOf: labels.labelOf, bufferPx: labels.bufferPx ?? DEFAULT_RENDER_BUFFER_PX};
 }
 
-/** `view` grown by its own width and height on every side. */
-function paddedByView(view: ProjectedBounds): ProjectedBounds {
-    const padX = view.maxX - view.minX;
-    const padY = view.maxY - view.minY;
-    return {minX: view.minX - padX, minY: view.minY - padY, maxX: view.maxX + padX, maxY: view.maxY + padY};
+/** A feature's extent as the paint layer's bounds, or undefined for one with no geometry. */
+function boundsOf(feature: FeatureLike): ProjectedBounds | undefined {
+    const extent = feature.getGeometry()?.getExtent();
+    if (!extent || !extent.every(n => Number.isFinite(n))) return undefined;
+    return {minX: extent[0], minY: extent[1], maxX: extent[2], maxY: extent[3]};
+}
+
+/**
+ * The graphics whose line work labels in `view` could land on, in the order given: those that meet
+ * the view grown by half of itself on every side, as far as `addGraphicLines` keeps a line. This
+ * runs on every frame of a pan, so a graphic far off screen is passed over on its extent alone.
+ */
+export function graphicsNearView(features: readonly Feature[], view: ProjectedBounds): Array<{id: string; feature: PaintFeature}> {
+    const padX = (view.maxX - view.minX) / 2;
+    const padY = (view.maxY - view.minY) / 2;
+    const near = [view.minX - padX, view.minY - padY, view.maxX + padX, view.maxY + padY];
+    const out: Array<{id: string; feature: PaintFeature}> = [];
+    for (const feature of features) {
+        if (feature.get('role') !== 'graphic') continue;
+        const extent = feature.getGeometry()?.getExtent();
+        if (!extent || !intersects(extent, near)) continue;
+        const painted = toPaintFeature(feature);
+        if (painted) out.push({id: (feature.get('symbolId') as string | undefined) ?? '', feature: painted});
+    }
+    return out;
 }
 
 /** OpenLayers' own default render buffer, for a frame opened without the layer's. */

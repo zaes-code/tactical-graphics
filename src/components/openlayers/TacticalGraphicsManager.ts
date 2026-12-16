@@ -6,13 +6,13 @@ import {Draw, Modify, Pointer} from "ol/interaction";
 import DoubleClickZoom from "ol/interaction/DoubleClickZoom";
 import {FeatureLike} from "ol/Feature";
 import {Map} from "ol";
-import {DrawEvent} from "ol/interaction/Draw";
+import {DrawEvent, GeometryFunction} from "ol/interaction/Draw";
 import Collection from "ol/Collection";
 import {Style} from "ol/style";
 import {ModifyEvent} from "ol/interaction/Modify";
 import {MultiPoint, Point, Polygon} from "ol/geom";
 import LineString from "ol/geom/LineString";
-import {CENTER_SYMBOL_GRAPHICS, MIN_OFFSET_METERS, MIRROR_FLIP_MIN_PX, TacticalGraphicName, acceptsInsertedVertex, hasClosingEdge, nearestInsertionEdge, takesInsertedVertices, allowedGestures, axisOf, carriesWidthPointInBase, drawIsComplete, anchorConnectorRuns, generatorOrder, groundLength, handleRole, latitudeFromMercatorY, normalizeDrawnBase, reservedLeadPx, getAutoPlaceLabels, presetAmplifiers, type DrawPreset} from '@zaes/tactical-graphics';
+import {CENTER_SYMBOL_GRAPHICS, MIN_OFFSET_METERS, MIRROR_FLIP_MIN_PX, TacticalGraphicName, acceptsInsertedVertex, hasClosingEdge, nearestInsertionEdge, takesInsertedVertices, allowedGestures, axisOf, carriesWidthPointInBase, drawIsComplete, drawsArrowheadLast, storedFromClicks, anchorConnectorRuns, generatorOrder, groundLength, handleRole, latitudeFromMercatorY, normalizeDrawnBase, reservedLeadPx, getAutoPlaceLabels, presetAmplifiers, type DrawPreset} from '@zaes/tactical-graphics';
 import {applyGraphicLabels} from './applyGraphicLabels';
 import {readGraphicLabels} from './graphicProperties';
 import type {GraphicLabels} from '../../utils/graphicLinkRegistry';
@@ -27,7 +27,7 @@ import {Extent, extend as extendExtent} from "ol/extent";
 import {unByKey} from "ol/Observable";
 import {readGraphicGeometryState} from "./graphicProperties";
 import type RenderEvent from "ol/render/Event";
-import {beginPaintFrame, endPaintFrame, toPaintFeature} from "./paintToOpenLayers";
+import {beginPaintFrame, endPaintFrame, graphicsNearView} from "./paintToOpenLayers";
 
 export enum InteractionType {
     'resize',
@@ -327,12 +327,7 @@ export class TacticalGraphicsManager {
         beginPaintFrame(
             {minX, minY, maxX, maxY},
             state.viewState.resolution,
-            () =>
-                this.renderingVectorSource.getFeatures().flatMap(feature => {
-                    if (feature.get('role') !== 'graphic') return [];
-                    const painted = toPaintFeature(feature);
-                    return painted ? [{id: (feature.get('symbolId') as string | undefined) ?? '', feature: painted}] : [];
-                }),
+            () => graphicsNearView(this.renderingVectorSource.getFeatures(), {minX, minY, maxX, maxY}),
             {
                 // Each graphic's label feature, found once per frame. @see culledLabelStyles
                 labelOf: id => {
@@ -1870,6 +1865,22 @@ export class TacticalGraphicsManager {
         // Disable double-click zoom so finishing a draw with double-click doesn't zoom the map
         this.suspendDoubleClickZoom();
 
+        /*
+         * **The sketch geometry is in stored order from its first click.** OpenLayers keeps the
+         * clicks apart from the geometry it builds from them, so turning them round here is
+         * enough: the preview, the holder and the stored base all read the geometry.
+         * @see storedFromClicks
+         */
+        const arrowheadLast = drawsArrowheadLast(name);
+        let clicked: Coordinate[] = [];
+        const clicksInStoredOrder: GeometryFunction = (clicks, geometry) => {
+            clicked = [...(clicks as Coordinate[])];
+            const coordinates = storedFromClicks(name, clicked.map(c => toLonLat(c)), arrowheadLast).map(c => fromLonLat(c));
+            if (!geometry) return new LineString(coordinates);
+            (geometry as LineString).setCoordinates(coordinates);
+            return geometry;
+        };
+
         // The feature being drawn, so `finishCondition` can count what has been placed.
         let sketch: Feature | undefined;
         this.draw = new Draw({
@@ -1889,7 +1900,8 @@ export class TacticalGraphicsManager {
             finishCondition: () => {
                 const geometry = sketch?.getGeometry();
                 if (!(geometry instanceof LineString)) return true;
-                const placed = geometry.getCoordinates();
+                // Counted in the order they were clicked, where a repeated click sits beside its twin.
+                const placed = arrowheadLast ? clicked : geometry.getCoordinates();
                 const distinct = placed.filter((c, i) => i === 0 || Math.hypot(c[0] - placed[i - 1][0], c[1] - placed[i - 1][1]) > 1e-6);
                 return drawIsComplete(name, distinct.map(c => toLonLat(c)) as Position[]);
             },
@@ -1898,7 +1910,7 @@ export class TacticalGraphicsManager {
             // graphic — not just the point-anchored ones whose controller styles itself.
             style: tacticalGraphicHandler.drawStyleFunc ?? defaultDrawStyleFunc(),
             maxPoints: tacticalGraphicHandler.maxPoints ?? undefined,
-            geometryFunction: tacticalGraphicHandler.geometryFn ?? undefined,
+            geometryFunction: tacticalGraphicHandler.geometryFn ?? (arrowheadLast ? clicksInStoredOrder : undefined),
         });
 
         this.map.addInteraction(this.draw);

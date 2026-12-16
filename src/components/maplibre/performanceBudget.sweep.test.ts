@@ -11,9 +11,7 @@
  *   `autoPlaceLabels` on); each size must stay under its budget in `SCENE_MS`.
  *
  * The budgets were set from a measured baseline with headroom for a slower machine. Raising one
- * is a decision to accept a slower library, so it goes with a reason. The graphics the robustness
- * envelope lists as known failures (decorations not bounded by the view) are measured but held to
- * no budget until that is fixed.
+ * is a decision to accept a slower library, so it goes with a reason.
  */
 import type {Geometry, Position} from 'geojson';
 import {
@@ -39,24 +37,6 @@ import {sampleBase} from './sampleGallery';
 const SINGLE_PAINT_MS = 40;
 /** Whole-scene rebuild with label clearance, in ms, by number of graphics. */
 const SCENE_MS: Record<number, number> = {200: 100, 800: 400, 1600: 750};
-/** Measured, not budgeted, until the decorations are bounded by the view. @see robustnessEnvelope.sweep.test.ts */
-const UNBOUNDED = new Set([
-    'WireUnspecified',
-    'WireSingleFence',
-    'WireDoubleFence',
-    'WireDoubleApronFence',
-    'WireLowWireFence',
-    'WireHighWireFence',
-    'WireSingleConcertina',
-    'WireDoubleStrandConcertina',
-    'WireTripleStrandConcertina',
-    'AntiTankDitchUnderConstruction',
-    'AntiTankDitchCompleted',
-    'AntiTankDitchReinforcedWithMines',
-    'MinedAreaFenced',
-    'Mineline',
-    'MinefieldStaticDepiction',
-]);
 
 const EARTH_M_PER_DEG = 111_320;
 
@@ -133,17 +113,14 @@ afterAll(() => console.warn(`Performance budget:\n  ${report.join('\n  ')}`));
 describe('the performance budget', () => {
     it('paints any one graphic at street zoom within the single-paint budget', () => {
         let slowest = {name: '', ms: 0};
-        const unbounded: string[] = [];
         for (const name of listTacticalGraphicNames() as TacticalGraphicName[]) {
             const graphic = placedGraphic(name, 20_000, 10, 50);
             if (!graphic) continue;
             const context = viewAround(positions(graphic.graphic.geometry as Geometry), 0.3);
             const ms = timed(() => paintGraphic(graphic, context), 1);
-            if (UNBOUNDED.has(name)) unbounded.push(`${name} ${ms.toFixed(0)} ms`);
-            else if (ms > slowest.ms) slowest = {name, ms};
+            if (ms > slowest.ms) slowest = {name, ms};
         }
         report.push(`slowest single paint at 0.3 m/px: ${slowest.name} ${slowest.ms.toFixed(1)} ms (budget ${SINGLE_PAINT_MS} ms)`);
-        report.push(`not budgeted (unbounded decorations): ${unbounded.join(', ')}`);
         expect(slowest.ms).toBeLessThanOrEqual(SINGLE_PAINT_MS);
     }, 600_000);
 
@@ -152,7 +129,7 @@ describe('the performance budget', () => {
         count => {
             configureTacticalGraphics({autoPlaceLabels: true});
             try {
-                const names = (listTacticalGraphicNames() as TacticalGraphicName[]).filter(n => !UNBOUNDED.has(n));
+                const names = listTacticalGraphicNames() as TacticalGraphicName[];
                 const side = Math.ceil(Math.sqrt(count));
                 const items: ClearanceItem<PaintedGraphic>[] = [];
                 for (let i = 0; i < count; i++) {

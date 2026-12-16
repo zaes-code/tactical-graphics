@@ -25,6 +25,7 @@ configureTacticalGraphics({
     standards: ['MIL-STD-2525E', 'FM 1-02.2', 'APP-6(E)'], // the default order — see below
     autoPlaceLabels: false,        // default false — see below
     minLabelSize: 11,              // px, default unset — see below
+    drawArrowheadLast: false,      // default false — see below
 });
 
 graphics.refreshStyles();   // repaint what is already drawn
@@ -124,6 +125,29 @@ It reshapes geometry, so `refreshStyles()` rebuilds the graphics it reaches inst
 repainting them. Every engine does this, the add-ons included. On OpenLayers without the
 façade, call `rebuildGraphicsForConfig(manager)` from `@zaes/tactical-graphics/openlayers`
 before invalidating the features.
+
+## Which end of an arrow is drawn first
+
+MIL-STD-2525E and APP-06 number an arrow's points from the arrowhead, so by default the first
+click places the arrowhead. `drawArrowheadLast: true` turns that round: the user starts at the
+tail and ends on the arrowhead.
+
+Only the clicks change. The points are stored, saved and exported in the standard's order either
+way, so files do not depend on the setting. Nothing needs refreshing, and a draw already started
+keeps the order it started with.
+
+It covers every graphic whose first point is an arrowhead with a tail:
+
+- **Most arrows are drawn the other way round**, tail to arrowhead: the axes of advance, the
+  directions of attack, the counterattacks, delay and withdraw, the passages of lines, fix, the
+  convoys, attack by fire, ambush, demonstration, and the bypasses, whose two arrowheads come last.
+- **Exploit, turn, relief in place, cover, guard and screen** swap their first two clicks, the tail
+  and then the arrowhead. What follows still comes last: the length of exploit's angled lines
+  (measured from the arrowhead just placed), the side a turn bends to, the second arrow.
+
+`drawsArrowheadLast(name)` says whether the next draw of a graphic follows it, for a panel that
+tells the user where to start. Fields of fire and the search area already start at their vertex,
+and the crossings with an arrowhead at each end have no tail, so they are drawn as before.
 
 ## Unknown, stated or not set
 

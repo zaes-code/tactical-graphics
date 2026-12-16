@@ -11,8 +11,8 @@
 import {Feature} from 'ol';
 import {LineString, Point} from 'ol/geom';
 import type {Style} from 'ol/style';
-import {TACTICAL_GRAPHIC_KEY, TacticalGraphicName, configureTacticalGraphics, resetTacticalGraphicsConfig} from '@zaes/tactical-graphics';
-import {beginPaintFrame, endPaintFrame, toPaintFeature} from './paintToOpenLayers';
+import {TACTICAL_GRAPHIC_KEY, TacticalGraphicName, addGraphicLines, configureTacticalGraphics, emptyLabelSpace, resetTacticalGraphicsConfig} from '@zaes/tactical-graphics';
+import {beginPaintFrame, endPaintFrame, graphicsNearView, toPaintFeature} from './paintToOpenLayers';
 import {getAreaLabelStylesFn, phaseLineStyleFunc} from './openlayerStyles';
 
 const RESOLUTION = 100;
@@ -92,6 +92,31 @@ describe('the OpenLayers paint frame', () => {
         const plain = textAt(style(line, RESOLUTION) as Style[]);
         beginPaintFrame(view, RESOLUTION * 2, () => [{id: 'a', feature: toPaintFeature(line)!}]);
         expect(textAt(style(line, RESOLUTION) as Style[])).toEqual(plain);
+    });
+});
+
+describe('the graphics a frame reads for its labels', () => {
+    const view = {minX: -50_000, minY: -40_000, maxX: 50_000, maxY: 40_000};
+
+    it('skips every graphic far off screen without reading its shape', () => {
+        const near = phaseLine('near', 0, 'BLUE');
+        const far = Array.from({length: 50}, (_, i) => phaseLine(`far-${i}`, 1_000_000 + i * 1_000, 'RED'));
+        const reads = far.map(f => vi.spyOn(f.getGeometry()!, 'getCoordinates'));
+        expect(graphicsNearView([...far, near], view).map(g => g.id)).toEqual(['near']);
+        expect(reads.every(read => read.mock.calls.length === 0)).toBe(true);
+    });
+
+    it('leaves out only lines the labels never kept clear of', () => {
+        // Either side of the margin `addGraphicLines` keeps, half a view past the edge at y = 80,000.
+        const features = [0, 60_000, 79_000, 81_000, -79_000, -81_000, 500_000].map((y, i) => phaseLine(`${i}`, y, 'A'));
+        const kept = (graphics: Array<{id: string; feature: NonNullable<ReturnType<typeof toPaintFeature>>}>) => {
+            const space = emptyLabelSpace();
+            for (const {id, feature} of graphics) addGraphicLines(space, id, feature, view);
+            return space.lines;
+        };
+        const all = features.map(f => ({id: f.get('symbolId') as string, feature: toPaintFeature(f)!}));
+        expect(kept(graphicsNearView(features, view))).toEqual(kept(all));
+        expect(kept(all)).toHaveLength(4);
     });
 });
 

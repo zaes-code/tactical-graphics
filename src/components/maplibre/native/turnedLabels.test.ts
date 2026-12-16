@@ -87,3 +87,60 @@ describe('which labels turn with the map', () => {
         expect(turned.layout['text-pitch-alignment']).toBe('viewport');
     });
 });
+
+describe('a run of letters along a curve on a turned map', () => {
+    // A run laid letter by letter, as textAlongPath does, carrying its reversed layout.
+    const bucket = emptyBuckets();
+    const letter = (text: string, x: number, rx: number) => ({
+        geometry: {type: 'Point' as const, coordinates: [x, 0] as [number, number]},
+        text: {text, font: 'bold 16px sans-serif', fill: '#000', rotation: 0, glyph: true, reversed: {at: [rx, 0] as [number, number], rotation: Math.PI, run: 0}},
+    });
+    bucketPaintsInto(bucket, [letter('A', 0, 20), letter('B', 10, 10), letter('C', 20, 0)]);
+
+    const shown = (bearing: number) => {
+        const field = expression.createExpression(turnedSymbolLayout(bearing)['text-field'], {
+            type: 'formatted',
+            'property-type': 'data-driven',
+            expression: {interpolated: false, parameters: ['zoom', 'feature']},
+        } as never);
+        if (field.result !== 'success') throw new Error(JSON.stringify(field.value));
+        return bucket.symbols
+            .map(f => ({f, text: String(field.value.evaluate({zoom: 0}, {type: 'Point', properties: f.properties} as never) ?? '')}))
+            .filter(({text}) => text !== '');
+    };
+
+    it('publishes each letter twice, once for each way the run can read', () => {
+        expect(bucket.symbols).toHaveLength(6);
+        expect(bucket.symbols.filter(f => f.properties!.side === 'reversed').map(f => f.properties!.rotate)).toEqual([180, 180, 180]);
+    });
+
+    it("shows the paint's letters on a north-up map and the reversed ones on a half-turned map", () => {
+        const northUp = shown(0);
+        expect(northUp.map(s => s.f.properties!.side)).toEqual(['read', 'read', 'read']);
+        const turned = shown(180);
+        expect(turned.map(s => s.f.properties!.side)).toEqual(['reversed', 'reversed', 'reversed']);
+        // Never flips a letter on its own: the reversed letters keep the rotation they were laid at.
+        const rotate = expression.createExpression(turnedSymbolLayout(180)['text-rotate'], {
+            type: 'number',
+            'property-type': 'data-driven',
+            expression: {interpolated: false, parameters: ['zoom', 'feature']},
+        } as never);
+        if (rotate.result !== 'success') throw new Error(JSON.stringify(rotate.value));
+        for (const {f} of turned) expect(rotate.value.evaluate({zoom: 0}, {type: 'Point', properties: f.properties} as never)).toBe(180);
+    });
+
+    it('switches the whole run at the bearing a straight label along it would flip', () => {
+        for (let bearing = -180; bearing <= 360; bearing += 7.5) {
+            const sides = new Set(shown(bearing).map(s => s.f.properties!.side));
+            expect(sides.size).toBe(1);
+            expect([...sides][0]).toBe(turnedLabelFlips(0, bearing) ? 'reversed' : 'read');
+        }
+    });
+
+    it('leaves a label that is not part of a run as it was', () => {
+        const plain = emptyBuckets();
+        bucketPaintsInto(plain, [{geometry: {type: 'Point', coordinates: [0, 0]}, text: {text: 'LOA', font: 'bold 16px sans-serif', fill: '#000', rotation: 0}}]);
+        expect(plain.symbols).toHaveLength(1);
+        expect(plain.symbols[0].properties!.side).toBeUndefined();
+    });
+});

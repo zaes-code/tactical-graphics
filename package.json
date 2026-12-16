@@ -1,6 +1,6 @@
 {
   "name": "@zaes/tactical-graphics",
-  "version": "4.11.0",
+  "version": "4.12.0",
   "description": "FM 1-02.2 / APP-06 tactical graphics as plain GeoJSON, with their MIL-STD-2525 entity codes. Renders axis-of-advance arrows, phase lines, mission tasks and range fans for OpenLayers, MapLibre or any GeoJSON consumer.",
   "keywords": [
     "mil-std-2525",
@@ -105,6 +105,7 @@
     "sweep:colors": "node scripts/color-sweep.mjs",
     "sweep:zoom": "node scripts/zoom-cycle-labels.mjs",
     "sweep:import-export": "node scripts/import-export-roundtrip.mjs",
+    "sweep:labels": "node scripts/tilted-labels-sweep.mjs",
     "shoot-gallery": "node scripts/shoot-gallery.mjs",
     "shoot-hero": "node scripts/hero/shoot-hero.mjs",
     "gen:catalog": "node scripts/gen-catalog-svgs.js --profile catalog",

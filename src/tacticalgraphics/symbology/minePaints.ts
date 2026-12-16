@@ -38,7 +38,7 @@ import {HALO_WIDTH, LINE_WIDTH, fontStyle, getLabelHaloColor} from '../core/symb
 import {TacticalGraphicHostility, TacticalGraphicMineType} from '../core/type';
 import {PLANNED_DASH_PX, amplifierText, hostilityOf, labelColorOf, lineColorOf, scaleOf, showsEny} from './paintFunctions';
 import {dashScale, fitDash} from './dashFit';
-import {DECORATION_MIN_PX, centredRun, decorationScale, splitAtCorners} from './decorations';
+import {DECORATION_MIN_PX, centredRunNear, decorationScale, splitAtCorners} from './decorations';
 import {fitSymbolScale} from './symbolFit';
 
 type MinePaint = (feature: PaintFeature, context: PaintContext) => Paint[];
@@ -640,15 +640,13 @@ function minedAreaPaintWith({fenced}: {fenced: boolean}): MinePaint {
          * teeth and the fortified merlons do and for the same reasons. Walking the whole ring
          * at a running pitch put crosses across the corners, where a mark built on one
          * segment's frame sits on neither side, and left every side starting its pattern at
-         * whatever phase the previous one ended on. @see splitAtCorners, centredRun
+         * whatever phase the previous one ended on. @see splitAtCorners, centredRunNear
          */
         for (const run of splitAtCorners(ring)) {
             const along: number[] = [0];
             for (let i = 1; i < run.length; i++) {
                 along.push(along[i - 1] + Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]));
             }
-            const runLength = along[along.length - 1];
-
             /*
              * The cross's own width **along the segment**, which is not `size`: its arms run
              * at 45 degrees, so each reaches `size / sqrt(2)` either way and the mark spans
@@ -656,7 +654,7 @@ function minedAreaPaintWith({fenced}: {fenced: boolean}): MinePaint {
              * sit half an arm from the corner.
              */
             const crossSpan = size * Math.SQRT2;
-            for (const from of centredRun(runLength, crossSpan, Math.max(pitch - crossSpan, 0))) {
+            for (const from of centredRunNear(run, crossSpan, Math.max(pitch - crossSpan, 0), size, context.decorationBounds)) {
             const d = from + crossSpan / 2;
             let seg = 1;
             while (seg < along.length - 1 && along[seg] < d) seg++;

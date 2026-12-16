@@ -16,7 +16,7 @@
  * is the wrong cap for one mark at its end.
  */
 
-import type {Paint, PaintContext, PaintFeature, ProjectedPosition} from '../core/paint';
+import type {Paint, PaintContext, PaintFeature, ProjectedBounds, ProjectedPosition} from '../core/paint';
 import {HALO_WIDTH, LINE_WIDTH, fontStyle, getLabelHaloColor} from '../core/symbology';
 import { TacticalGraphicMineType, TacticalGraphicName} from '../core/type';
 import {getFullSizeDecorations} from '../core/config';
@@ -28,6 +28,7 @@ import {
     appendAll,
     endFrame,
     endMarkScale,
+    itemsNear,
     offsetAbove,
     parallelPath,
     pathLength,
@@ -185,6 +186,7 @@ function minelineMines(
     path: ProjectedPosition[],
     resolution: number,
     type: TacticalGraphicMineType,
+    bounds?: ProjectedBounds,
 ): {centers: ProjectedPosition[]; tangents: ProjectedPosition[]; radius: number; gaps: {at: number; halfGap: number}[]} | undefined {
     const availablePx = pathLength(path) / resolution;
     const scale = Math.max(0, Math.min(1, (availablePx * MINELINE_MINE_SHARE) / MINELINE_MINE_PX));
@@ -207,7 +209,8 @@ function minelineMines(
     const centers: ProjectedPosition[] = [];
     const tangents: ProjectedPosition[] = [];
     const gaps: {at: number; halfGap: number}[] = [];
-    for (let i = 0; i < count; i++) {
+    // Only the mines near the view: past it the line is drawn whole. @see PaintContext.decorationBounds
+    for (const i of itemsNear(path, {first: lead - pitch / 2, pitch, length: pitch, count}, radius * 3, bounds)) {
         const along = lead + i * pitch;
         const at = walkPath(path, along);
         if (!at) continue;
@@ -251,19 +254,14 @@ export function minelinePaint(_name: TacticalGraphicName): ProtectionPaint {
         const type = feature.properties.mineType ?? TacticalGraphicMineType.unspecified;
         const stroke = {color, widthPx: LINE_WIDTH(), dashPx: amplifierDash(feature)};
 
-        const mines = minelineMines(path, context.resolution, type);
+        const mines = minelineMines(path, context.resolution, type, context.decorationBounds);
         const runs = mines ? splitPathAroundAll(path, mines.gaps) : [path];
         const paints: Paint[] = [{geometry: {type: 'MultiLineString', coordinates: runs}, stroke}];
 
         if (mines) {
             // Each mine turned to the line where it sits, its arrow (if any) across it.
             // @see MineGlyphFrame
-            // A mine off the view is not drawn: its gap in the line is off the view too.
-            // @see PaintContext.decorationBounds
-            const bounds = context.decorationBounds;
-            const reach = mines.radius * 3;
             mines.centers.forEach((center, i) => {
-                if (bounds && (center[0] < bounds.minX - reach || center[0] > bounds.maxX + reach || center[1] < bounds.minY - reach || center[1] > bounds.maxY + reach)) return;
                 appendAll(paints, mineGlyph(center, mines.radius, type, color, context.resolution, {along: mines.tangents[i], arrowAcross: true}));
             });
         }
@@ -319,11 +317,14 @@ export interface StaticMinefieldLayout {
  *
  * **Glyphs are centred across the frame by their reach**, so an antipersonnel mine's
  * antennae and an antihandling stem clear the rails the same way.
+ *
+ * With `bounds`, only the mines near them are listed; the frame is always whole.
  */
 export function staticMinefieldLayout(
     path: ProjectedPosition[],
     resolution: number,
     type: TacticalGraphicMineType,
+    bounds?: ProjectedBounds,
 ): StaticMinefieldLayout | undefined {
     const total = pathLength(path);
     if (!(total > 0) || !(resolution > 0)) return undefined;
@@ -346,7 +347,7 @@ export function staticMinefieldLayout(
         const lead = (total - (count - 1) * pitch) / 2;
         // The glyph's own y runs to the left of the line; shift it so its reach is centred.
         const shift = ((extent.bottom - extent.top) / 2) * radius;
-        for (let i = 0; i < count; i++) {
+        for (const i of itemsNear(path, {first: lead - pitch / 2, pitch, length: pitch, count}, halfHeight, bounds)) {
             const step = walkPath(path, lead + i * pitch);
             if (!step) continue;
             const [ux, uy] = step.tangent;
@@ -375,7 +376,7 @@ export function minefieldStaticPaint(): ProtectionPaint {
         if (path.length < 2) return [];
 
         const type = feature.properties.mineType ?? TacticalGraphicMineType.unspecified;
-        const layout = staticMinefieldLayout(path, context.resolution, type);
+        const layout = staticMinefieldLayout(path, context.resolution, type, context.decorationBounds);
         if (!layout) return [];
 
         const color = lineColorOf(feature);

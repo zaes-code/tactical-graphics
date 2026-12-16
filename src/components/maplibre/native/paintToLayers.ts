@@ -289,7 +289,7 @@ export function bucketPaintsInto(buckets: LayerBuckets, paints: Paint[], graphic
 
         if (text && text.text) {
             const size = renderedFontPx(text.font, text.scale ?? 1);
-            buckets.symbols.push({
+            const symbol: Feature = {
                 type: 'Feature',
                 geometry: toGeoJson(geometry),
                 properties: {
@@ -327,7 +327,24 @@ export function bucketPaintsInto(buckets: LayerBuckets, paints: Paint[], graphic
                     flippedJustify: mirrorAlign(text.justify ?? text.align) ?? 'center',
                     flippedOffset: [-(text.offsetXPx ?? 0) / size, -(text.offsetYPx ?? 0) / size],
                 },
-            });
+            };
+            const reversed = text.glyph ? text.reversed : undefined;
+            if (!reversed) {
+                buckets.symbols.push(symbol);
+                continue;
+            }
+            // A letter of a run along a curve, twice: where the paint put it, and where it goes
+            // when the run reads the other way round. The layout shows one of the pair, by the
+            // run's own direction, so the whole run switches at once. @see turnedSymbolLayout
+            const run = (reversed.run * 180) / Math.PI;
+            buckets.symbols.push(
+                {...symbol, properties: {...symbol.properties, run, side: 'read'}},
+                {
+                    ...symbol,
+                    geometry: toGeoJson({type: 'Point', coordinates: reversed.at}),
+                    properties: {...symbol.properties, run, side: 'reversed', rotate: (reversed.rotation * 180) / Math.PI},
+                },
+            );
         }
     }
 
@@ -553,24 +570,173 @@ export function turnedLabelFlips(rotate: number, bearing: number): boolean {
 }
 
 /**
+ * Below this pitch, in degrees, a map counts as flat: no label's angle moves by a tenth of a
+ * degree, and the layout need not be set again as the map turns. @see tiltedTextRotate
+ */
+export const FLAT_PITCH = 0.5;
+
+/** `pitch` to the step the turned layout is set at, so a tilt sets it once a step. */
+export const layoutPitch = (pitch: number): number => (pitch < FLAT_PITCH ? 0 : Math.round(pitch * 2) / 2);
+
+/**
+ * The `text-rotate` that lays a turned label along its line on a map tilted to `pitch` and
+ * turned to `bearing`, both in degrees. `rotate` is the paint's, degrees clockwise from east
+ * on a north-up map.
+ *
+ * **Tilt foreshortens a line, and MapLibre does not.** With `text-rotation-alignment: map`
+ * and `text-pitch-alignment: viewport`, MapLibre projects the map's east axis to the screen
+ * and adds `text-rotate` there. That is right for a level line only: a tilt squeezes the
+ * screen's vertical, so a diagonal line looks shallower than its map angle, and its label
+ * stood steeper than the line, by up to 19 degrees at a 60 degree tilt. This asks what angle
+ * the line has on screen and what angle the east axis has, and returns the difference. Exact
+ * for the camera's own pitch; perspective adds a little towards the horizon.
+ */
+export function tiltedTextRotate(rotate: number, bearing: number, pitch: number): number {
+    if (pitch < FLAT_PITCH) return rotate;
+    const squeeze = Math.cos((pitch * Math.PI) / 180);
+    // Counter-clockwise on screen: the east axis, less the line, each turned by `bearing` and squeezed.
+    return onScreenAngle(bearing, squeeze) - onScreenAngle(bearing - rotate, squeeze);
+}
+
+/**
+ * What perspective adds to {@link tiltedTextRotate} for one label, in degrees: the label's line
+ * as it really lands on screen, less what the camera's pitch alone predicts.
+ *
+ * **A tilted camera is a perspective one.** Lines running away from the viewer lean toward a
+ * vanishing point, so a north-south line left of center leans one way and right of center the
+ * other, by ten degrees and more at the edges of a 60 degree tilt. Nothing in a layout can know
+ * where a label is on screen, so the renderer works this out for each label from three points
+ * it projects when the camera settles, and the layout adds it. Between settles it is the
+ * last one's, close for a small move and exact again when the camera stops.
+ *
+ * Points are screen pixels, y down: the label's anchor, a point a short way along its line, and
+ * a point a short way east of it. Zero for a point seen end-on or off the view.
+ */
+export function perspectiveCorrection(
+    anchor: {x: number; y: number},
+    along: {x: number; y: number},
+    east: {x: number; y: number},
+    rotate: number,
+    bearing: number,
+    pitch: number,
+): number {
+    const angle = (to: {x: number; y: number}) => (Math.atan2(to.y - anchor.y, to.x - anchor.x) * 180) / Math.PI;
+    if (Math.hypot(along.x - anchor.x, along.y - anchor.y) < 1e-6 || Math.hypot(east.x - anchor.x, east.y - anchor.y) < 1e-6) return 0;
+    // MapLibre draws a turned label at the east axis plus `text-rotate`, clockwise, y down.
+    const exact = angle(along) - angle(east);
+    // A line has no direction: the nearest reading of it to the predicted angle.
+    const residual = (((exact - tiltedTextRotate(rotate, bearing, pitch)) % 180) + 270) % 180 - 90;
+    return Number.isFinite(residual) ? residual : 0;
+}
+
+/**
+ * How far, in degrees, a line's real direction on screen leans from what the camera's pitch
+ * alone predicts for it, for deciding which way its label reads. Unlike
+ * {@link perspectiveCorrection} this keeps the line's direction: a label reads upside down once
+ * its line points left on screen, and perspective can carry a line that the map shows as
+ * vertical, or nearly, past that.
+ *
+ * Points are screen pixels, y down: the label's anchor and a point a short way along `rotate`
+ * (degrees clockwise from east on a north-up map). Zero for a point seen end-on or off the view.
+ */
+export function screenLean(anchor: {x: number; y: number}, along: {x: number; y: number}, rotate: number, bearing: number, pitch: number): number {
+    if (pitch < FLAT_PITCH || Math.hypot(along.x - anchor.x, along.y - anchor.y) < 1e-6) return 0;
+    const real = (Math.atan2(along.y - anchor.y, along.x - anchor.x) * 180) / Math.PI;
+    const lean = normalizeDegrees(real - predictedScreenDirection(rotate, bearing, pitch));
+    return Number.isFinite(lean) ? lean : 0;
+}
+
+/**
+ * Whether a label on a line at `rotate` reads upside down unless it is turned the other half
+ * turn: whether the line, as it lies on screen, points left. `lean` is {@link screenLean}'s;
+ * on a flat map this is {@link turnedLabelFlips}.
+ */
+export function tiltedLabelFlips(rotate: number, bearing: number, pitch: number, lean = 0): boolean {
+    if (pitch < FLAT_PITCH) return turnedLabelFlips(rotate, bearing);
+    return Math.abs(normalizeDegrees(predictedScreenDirection(rotate, bearing, pitch) + lean)) > 90;
+}
+
+/** A line's direction on screen, degrees clockwise from screen right, y down, as the pitch alone lays it. */
+function predictedScreenDirection(rotate: number, bearing: number, pitch: number): number {
+    return -onScreenAngle(bearing - rotate, Math.cos((pitch * Math.PI) / 180));
+}
+
+/** `degrees` in [-180, 180). */
+const normalizeDegrees = (degrees: number): number => ((((degrees + 180) % 360) + 360) % 360) - 180;
+
+/** {@link tiltedTextRotate} as an expression of the feature's `rotate`, for literal `bearing` and `pitch`. */
+function tiltedTextRotateExpression(bearing: number, pitch: number): unknown {
+    if (pitch < FLAT_PITCH) return ['get', 'rotate'];
+    const squeeze = Math.cos((pitch * Math.PI) / 180);
+    const predicted = ['-', onScreenAngle(bearing, squeeze), onScreenAngleExpression(['-', bearing, ['get', 'rotate']], squeeze)];
+    // Plus what perspective adds where the label stands, as of the camera's last settle.
+    return ['+', predicted, ['to-number', ['get', 'perspective'], 0]];
+}
+
+/** {@link tiltedLabelFlips} as an expression of a line's angle, with the lean stamped on the feature. */
+function tiltedFlipsExpression(angle: unknown, bearing: number, pitch: number): unknown {
+    const direction = ['+', ['-', 0, onScreenAngleExpression(['-', bearing, angle], Math.cos((pitch * Math.PI) / 180))], ['to-number', ['get', 'lean'], 0]];
+    return ['>', ['abs', ['-', ['%', ['+', ['%', ['+', direction, 180], 360], 360], 360], 180]], 90];
+}
+
+/** {@link onScreenAngle} as an expression of `angle`, in degrees, for a literal `squeeze`. */
+function onScreenAngleExpression(angle: unknown, squeeze: number): unknown {
+    const radians = ['*', angle, Math.PI / 180];
+    // `atan2`, which the style spec lacks, from `atan` and the quadrant.
+    const atan2 = [
+        'case',
+        ['>', ['var', 'x'], 0],
+        ['atan', ['/', ['var', 'y'], ['var', 'x']]],
+        ['<', ['var', 'x'], 0],
+        ['case', ['>=', ['var', 'y'], 0], ['+', ['atan', ['/', ['var', 'y'], ['var', 'x']]], Math.PI], ['-', ['atan', ['/', ['var', 'y'], ['var', 'x']]], Math.PI]],
+        ['case', ['>=', ['var', 'y'], 0], Math.PI / 2, -Math.PI / 2],
+    ];
+    return ['let', 'y', ['*', ['sin', radians], squeeze], 'x', ['cos', radians], ['*', atan2, 180 / Math.PI]];
+}
+
+/**
+ * The screen angle, degrees counter-clockwise, of a direction `angle` degrees counter-clockwise
+ * from screen right on a flat map, once a tilt has squeezed the vertical by `squeeze`.
+ */
+function onScreenAngle(angle: number, squeeze: number): number {
+    const radians = (angle * Math.PI) / 180;
+    return (Math.atan2(Math.sin(radians) * squeeze, Math.cos(radians)) * 180) / Math.PI;
+}
+
+/**
  * The layout that keeps turned text along its line and the right way up on a map at
  * `bearing`. Past a quarter turn from level, a label is turned the other half turn and
  * anchored at the opposite corner, with its offset reversed, so the block stays exactly
  * where it was and only reads the other way: what the paint layer's upright rule does on a
  * north-up map. MapLibre's own `text-keep-upright` is for line placement only.
  *
- * The bearing is a literal: layout cannot read the camera. The renderer sets these again
- * when a turn changes which labels flip. @see turnedLabelFlips
+ * The bearing and pitch are literals: layout cannot read the camera. The renderer sets these
+ * again when a turn changes which labels flip, and on a tilted map whenever the turn or the
+ * tilt moves. Squeezing the vertical never moves a line across it, but perspective does, so on
+ * a tilted map a label flips by its line's direction on screen, with the lean the renderer
+ * stamps when the camera settles. @see turnedLabelFlips, tiltedLabelFlips
  */
-export function turnedSymbolLayout(bearing: number): Record<string, unknown> {
+export function turnedSymbolLayout(bearing: number, pitch = 0): Record<string, unknown> {
     // The expression form of turnedLabelFlips.
-    const flips = [
-        'all',
-        ['!', ['to-boolean', ['get', 'glyph']]],
-        ['>', ['abs', ['-', ['%', ['+', ['%', ['+', ['-', ['get', 'rotate'], bearing], 180], 360], 360], 360], 180]], 90],
+    // On a tilted map, by the line's direction on screen: perspective can carry a line the map
+    // shows as vertical past it. @see tiltedLabelFlips
+    const flipsAt = (angle: unknown) =>
+        pitch < FLAT_PITCH
+            ? ['>', ['abs', ['-', ['%', ['+', ['%', ['+', ['-', angle, bearing], 180], 360], 360], 360], 180]], 90]
+            : tiltedFlipsExpression(angle, bearing, pitch);
+    const flips = ['all', ['!', ['to-boolean', ['get', 'glyph']]], flipsAt(['get', 'rotate'])];
+    // A run along a curve reads upside down when its own direction would flip, and then shows
+    // its reversed letters in place of the paint's. On a tilted map every letter of a run carries
+    // the run's one lean, so they still switch together. @see TextSpec.reversed
+    const runFlips = flipsAt(['to-number', ['get', 'run'], 0]);
+    const hidden = [
+        'any',
+        ['all', ['==', ['get', 'side'], 'read'], runFlips],
+        ['all', ['==', ['get', 'side'], 'reversed'], ['!', runFlips]],
     ];
     return {
-        'text-rotate': ['case', flips, ['+', ['get', 'rotate'], 180], ['get', 'rotate']],
+        'text-field': ['case', hidden, '', ['get', 'label']],
+        'text-rotate': ['let', 'along', tiltedTextRotateExpression(bearing, pitch), ['case', flips, ['+', ['var', 'along'], 180], ['var', 'along']]],
         'text-anchor': ['case', flips, ['get', 'flippedAnchor'], ['get', 'anchor']],
         'text-justify': ['case', flips, ['get', 'flippedJustify'], ['get', 'justify']],
         'text-offset': ['case', flips, ['array', 'number', 2, ['get', 'flippedOffset']], ['array', 'number', 2, ['get', 'offset']]],
@@ -582,14 +748,14 @@ export function turnedSymbolLayout(bearing: number): Record<string, unknown> {
  * map, so a line's label stays on the line when the map is turned, and face the camera
  * when it is tilted, so they stay legible. @see turnedSymbolLayout
  */
-export function turnedSymbolLayer(id: string, source: string, fontStack: FontStack, bearing: number): LayerSpecification {
+export function turnedSymbolLayer(id: string, source: string, fontStack: FontStack, bearing: number, pitch = 0): LayerSpecification {
     const upright = symbolLayer(id, source, fontStack) as LayerSpecification & {layout: Record<string, unknown>};
     return {
         ...upright,
         filter: ['get', 'turned'],
         layout: {
             ...upright.layout,
-            ...turnedSymbolLayout(bearing),
+            ...turnedSymbolLayout(bearing, pitch),
             'text-rotation-alignment': 'map',
             'text-pitch-alignment': 'viewport',
         },

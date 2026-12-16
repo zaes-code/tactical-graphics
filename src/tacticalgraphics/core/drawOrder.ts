@@ -1,6 +1,9 @@
 import {Feature, LineString, Position} from 'geojson';
 import {TacticalGraphicName} from './type';
 import {FIELD_OF_FIRE_GRAPHICS} from './fieldOfFire';
+import {getDrawArrowheadLast} from './config';
+import * as turf from './turf';
+import {exploitationTailPoint} from '../graphics/exploitationAnchors';
 
 /**
  * # Which end of a drawn line is the arrowhead
@@ -230,6 +233,79 @@ export function generatorOrder(name: TacticalGraphicName | string | undefined, c
  */
 export function storedOrder(name: TacticalGraphicName | string | undefined, coords: Position[]): Position[] {
     return generatorOrder(name, coords);
+}
+
+/**
+ * Arrows that store the arrowhead first but are not in {@link TIP_FIRST_GRAPHICS}, since their
+ * generators read the points in the standard's order already. Drawn from the tail, their clicks
+ * run the other way round.
+ */
+const REVERSED_FROM_THE_TAIL = new Set<string>([
+    TacticalGraphicName.AttackByFire,                     // 152000 back line, then the tip
+    TacticalGraphicName.Ambush,                           // 141700 curved back, then the tip
+    TacticalGraphicName.Demonstration,                    // 343300 far leg, the turn, then the tip
+    // "Points 1 and 2 define the tips of the arrowheads and point 3 defines the rear"
+    TacticalGraphicName.Bypass,                           // 340300
+    TacticalGraphicName.ObstacleBypassEasy,               // 270601
+    TacticalGraphicName.ObstacleBypassDifficult,          // 270602
+    TacticalGraphicName.ObstacleBypassImpossible,         // 270603
+]);
+
+/**
+ * Arrows whose points 1 and 2 are the head and the rear of one arrow, and whose later points say
+ * something else: a size, a side, or a second arrow. From the tail, those two trade places and
+ * the rest follow as they always did. Turned round whole, exploit would ask for the length of its
+ * angled lines before there was an arrow to measure it against.
+ */
+const HEAD_AND_REAR_SWAPPED = new Set<string>([
+    TacticalGraphicName.Exploitation,                     // 343100 point 3 is a length
+    TacticalGraphicName.Turn,                             // 270504 point 3 is the arc's side
+    TacticalGraphicName.TacticalTurn,                     // 344700
+    TacticalGraphicName.ReliefInPlace,                    // 341900 point 3 is the second arrow's tip
+    // Two arrows, [tip, rear] and [rear, tip]: the second is drawn from its rear already.
+    TacticalGraphicName.Cover,                            // 342201
+    TacticalGraphicName.Guard,                            // 342202
+    TacticalGraphicName.Screen,                           // 342203
+]);
+
+/**
+ * Whether a draw of this graphic started now clicks the tail before the arrowhead: the host
+ * turned `drawArrowheadLast` on and the standard's point 1 is an arrowhead with a tail.
+ *
+ * That leaves out fields of fire and the search area, which start from the point of their V and
+ * so from the tail already, and the crossings with an arrowhead at each end, such as the ferry.
+ *
+ * For a panel that says which end to click first.
+ */
+export function drawsArrowheadLast(name: TacticalGraphicName | string | undefined): boolean {
+    if (!getDrawArrowheadLast() || name === undefined) return false;
+    return REVERSED_FROM_THE_TAIL.has(name) || HEAD_AND_REAR_SWAPPED.has(name) || (drawsTipFirst(name) && !SWAP_FIRST_TWO.has(name));
+}
+
+/**
+ * The points a draw stores for its clicks: the standard's order, whichever end the draw started
+ * from. Every draw tool puts its clicks through this before anything else reads them, the
+ * preview included, so nothing past the draw knows which way it was drawn. Clicks are lon/lat.
+ *
+ * `arrowheadLast` is the answer {@link drawsArrowheadLast} gave when the draw started, so a
+ * setting changed part-way cannot turn an arrow round under the cursor.
+ */
+export function storedFromClicks(name: TacticalGraphicName | string, clicks: Position[], arrowheadLast: boolean): Position[] {
+    if (!arrowheadLast || clicks.length < 2) return clicks;
+    if (!HEAD_AND_REAR_SWAPPED.has(name)) return [...clicks].reverse();
+
+    const [rear, tip, ...rest] = clicks;
+    /*
+     * Exploit's third click is a length, and it grows from the click before it: from the rear by
+     * default, so from the arrowhead here. All four angled lines share that length, so it reads
+     * the same at either end, and the stored point 3 still stands off the rear as the standard
+     * has it. Measured from the rear, the lines would start out as long as the arrow.
+     */
+    if (name === TacticalGraphicName.Exploitation && rest.length) {
+        const arm = turf.distance(turf.point(tip), turf.point(rest[0]), {units: 'meters'});
+        return [tip, rear, exploitationTailPoint(tip, rear, arm)];
+    }
+    return [tip, rear, ...rest];
 }
 
 /**

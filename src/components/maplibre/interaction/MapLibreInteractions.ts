@@ -44,7 +44,7 @@ import {
 import {buildTacticalGraphic, descriptionOf, type MapLibreTacticalGraphic} from '../maplibreAdapter';
 import type {NativeLayerRenderer} from '../native/NativeLayerRenderer';
 import {resolutionOf, toLonLat, toMercator} from '../projection';
-import {acceptsInsertedVertex, maxAreaVertices, axisBaseFromDraw, drawnSide, carriesWidthPointInBase, DEFAULT_AXIS_HALF_WIDTH_PX, type MeasurePart, RADAR_READOUT_CAPTIONS, anchorVertex, drawIsComplete, handlesAreInert, axisAndWidth, baseVertexCount, boundsOf, carriesRectangleLength, constrainRectangleAxis, defaultStandoffMetres, drawClickCount, drawsByAnchorClicks, drawsByRangeClicks, drawsInTwoClicks, dropSizePx, frameFromDrag, projectedLength, editStretches, reshapesByVertex, groundLength, groundMeters, hasBakedDecoration, isRectangular, normalizeDrawnBase, radarSearchFromClicks, drawnAnchorFrame, drawnAnchors, latitudeFromMercatorY, RSD_DEFAULT_RELATIVE_BEARING_DEG, minimumFirstSegmentPx, rotationFromDrawnPoint, unionBounds, rectangleAmplifiers, screenMeters, showsSizeReadout, usesDrawnAnchors, usesStandoffWidth, presetAmplifiers, type DrawPreset, type GestureKind, type ProjectedPosition, type SelectionBox} from '@zaes/tactical-graphics';
+import {acceptsInsertedVertex, maxAreaVertices, axisBaseFromDraw, drawnSide, carriesWidthPointInBase, DEFAULT_AXIS_HALF_WIDTH_PX, type MeasurePart, RADAR_READOUT_CAPTIONS, anchorVertex, drawIsComplete, drawsArrowheadLast, storedFromClicks, handlesAreInert, axisAndWidth, baseVertexCount, boundsOf, carriesRectangleLength, constrainRectangleAxis, defaultStandoffMetres, drawClickCount, drawsByAnchorClicks, drawsByRangeClicks, drawsInTwoClicks, dropSizePx, frameFromDrag, projectedLength, editStretches, reshapesByVertex, groundLength, groundMeters, hasBakedDecoration, isRectangular, normalizeDrawnBase, radarSearchFromClicks, drawnAnchorFrame, drawnAnchors, latitudeFromMercatorY, RSD_DEFAULT_RELATIVE_BEARING_DEG, minimumFirstSegmentPx, rotationFromDrawnPoint, unionBounds, rectangleAmplifiers, screenMeters, showsSizeReadout, usesDrawnAnchors, usesStandoffWidth, presetAmplifiers, type DrawPreset, type GestureKind, type ProjectedPosition, type SelectionBox} from '@zaes/tactical-graphics';
 import {
     centerOf,
     insertVertex,
@@ -410,6 +410,8 @@ export class MapLibreInteractions {
     private drawPreset: DrawPreset | undefined;
     /** Vertices collected so far, in lon/lat. */
     private sketch: Position[] = [];
+    /** Whether this draw ends on the arrowhead, settled when it starts. @see drawsArrowheadLast */
+    private arrowheadLast = false;
 
     /**
      * Takes the window listeners down again, or null when no drag owns them.
@@ -673,6 +675,7 @@ export class MapLibreInteractions {
         this.cancelDraw();
         this.drawing = name;
         this.drawPreset = preset;
+        this.arrowheadLast = drawsArrowheadLast(name);
         this.mode = 'view';
         this.map.doubleClickZoom.disable();
         // **And drop any restore the last draw armed.** It fires on the next press on the
@@ -1098,7 +1101,8 @@ export class MapLibreInteractions {
      * Returns undefined while the vertices do not yet describe anything: two points of a
      * polygon, one point of a line. The caller shows nothing rather than a half symbol.
      */
-    private graphicFrom(name: TacticalGraphicName, vertices: Position[]): MapLibreTacticalGraphic | undefined {
+    private graphicFrom(name: TacticalGraphicName, clicks: Position[]): MapLibreTacticalGraphic | undefined {
+        const vertices = storedFromClicks(name, clicks, this.arrowheadLast);
         const ranged = this.rangeClickDraw(name, vertices);
         if (ranged) return buildTacticalGraphic(name, ranged.geometry, this.withPreset(ranged.properties), resolutionOf(this.map));
 

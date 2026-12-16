@@ -592,6 +592,79 @@ export function centredRun(total: number, itemLength: number, gap: number): numb
 }
 
 /**
+ * {@link centredRun} along `run`, only the items near `bounds`: each is where it would be with
+ * no bounds, and the rest are never visited, so the cost follows the view and not the line.
+ * `reach` is how far an item stands off the run. @see PaintContext.decorationBounds
+ */
+export function centredRunNear(run: ProjectedPosition[], itemLength: number, gap: number, reach: number, bounds?: ProjectedBounds): number[] {
+    const total = pathLength(run);
+    if (!bounds) return centredRun(total, itemLength, gap);
+    const unit = itemLength + gap;
+    if (unit <= 0 || itemLength <= 0) return [];
+    const count = Math.floor((total + gap) / unit);
+    if (count < 1) return [];
+    const startAt = (total - (count * itemLength + (count - 1) * gap)) / 2;
+    return itemsNear(run, {first: startAt, pitch: unit, length: itemLength, count}, reach, bounds).map(i => startAt + i * unit);
+}
+
+/**
+ * Which of `count` items laid along `path` are near `bounds`, in order: item `i` covers `length`
+ * from `first + i * pitch` and stands up to `reach` off the path. Without bounds, all of them.
+ *
+ * Found from the stretches of the path that cross the bounds rather than by testing each item. At
+ * street zoom a line hundreds of kilometers long carries millions, and visiting them is the cost.
+ */
+export function itemsNear(
+    path: ProjectedPosition[],
+    {first, pitch, length, count}: {first: number; pitch: number; length: number; count: number},
+    reach: number,
+    bounds?: ProjectedBounds,
+): number[] {
+    if (!bounds) return Array.from({length: Math.max(count, 0)}, (_, i) => i);
+    const out: number[] = [];
+    if (!(pitch > 0)) return out;
+    const box = expandBounds(bounds, reach);
+    let walked = 0;
+    let next = 0;
+    for (let i = 0; i + 1 < path.length && next < count; i++) {
+        const [a, b] = [path[i], path[i + 1]];
+        const segment = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const inBox = segment > 0 ? clipToBox(a, b, box) : undefined;
+        if (inBox) {
+            // One item either side, so rounding never drops the one that straddles the edge.
+            const from = Math.max(next, Math.floor((walked + inBox[0] * segment - length - first) / pitch) - 1);
+            const to = Math.min(count - 1, Math.ceil((walked + inBox[1] * segment - first) / pitch) + 1);
+            for (let item = from; item <= to; item++) out.push(item);
+            next = Math.max(next, to + 1);
+        }
+        walked += segment;
+    }
+    return out;
+}
+
+/** The part of the segment `a` to `b` inside `box`, as fractions along it, or undefined when none is. */
+function clipToBox(a: ProjectedPosition, b: ProjectedPosition, box: ProjectedBounds): [number, number] | undefined {
+    let from = 0;
+    let to = 1;
+    for (const [start, end, min, max] of [
+        [a[0], b[0], box.minX, box.maxX],
+        [a[1], b[1], box.minY, box.maxY],
+    ]) {
+        const step = end - start;
+        if (step === 0) {
+            if (start < min || start > max) return undefined;
+            continue;
+        }
+        const t1 = (min - start) / step;
+        const t2 = (max - start) / step;
+        from = Math.max(from, Math.min(t1, t2));
+        to = Math.min(to, Math.max(t1, t2));
+        if (from > to) return undefined;
+    }
+    return [from, to];
+}
+
+/**
  * Lays decorations along one run, **interleaved with the run's own vertices in order**.
  *
  * The ordering is the whole point. Emitting every decoration and then the run's vertices
